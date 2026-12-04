@@ -6,12 +6,12 @@
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
-    <title>MP3aud.io | Browser Stream Audio Recorder &amp; Live Stereo Recording Wave</title>
-    <meta name="title" content="MP3aud.io | Browser Stream Audio Recorder &amp; Live Stereo Recording Wave">
+    <title>MP3aud.io | Free Browser Audio Recorder &amp; Live Stereo Wave Studio</title>
+    <meta name="title" content="MP3aud.io | Free Browser Audio Recorder &amp; Live Stereo Wave Studio">
     <meta name="description"
-        content="Record streamed music, browser tabs, mic, and audio files right in your browser like Audacity. Watch the continuous stereo Left/Right recording wave, auto-split songs on silence, and save MP3 or WAV files straight to your hard drive.">
+        content="Record streaming audio, browser tabs, mic, and local files right in your browser like Audacity. Watch the live stereo wave, auto-split songs on silence, auto-tag via AcoustID, and save MP3 or WAV straight to your drive.">
     <meta name="keywords"
-        content="browser audio recorder, mobile mp3 recorder, record streaming audio, stereo recording wave, audacity in browser, auto split tracks on silence, save mp3 to hard drive">
+        content="browser audio recorder, record streaming audio, record browser tab audio to mp3, stereo recording wave, audacity in browser, auto split tracks on silence, marathon audio recorder, save mp3 to hard drive">
     <meta name="author" content="MP3aud.io">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://mp3aud.io/">
@@ -19,16 +19,19 @@
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://mp3aud.io/">
     <meta property="og:site_name" content="MP3aud.io">
-    <meta property="og:title" content="MP3aud.io | Browser Audio Stream Recorder &amp; Stereo Wave Studio">
+    <meta property="og:title" content="MP3aud.io | Free Browser Audio Recorder &amp; Live Stereo Wave Studio">
     <meta property="og:description"
-        content="Simple, 100% browser-based audio recorder like Audacity. Capture streamed tracks with a live continuous stereo recording wave, L/R channel meters, auto-split on silence, and MP3/WAV saving.">
+        content="100% browser-based audio recorder like Audacity. Capture streamed tracks with a live stereo recording wave, L/R channel meters, auto-split on silence, AcoustID tagging, and MP3/WAV saving.">
     <meta property="og:image" content="https://mp3aud.io/og-image.png">
+    <meta property="og:image:width" content="1024">
+    <meta property="og:image:height" content="1024">
+    <meta property="og:image:alt" content="MP3aud.io Browser Audio Stream Recorder and Stereo Wave Studio">
     <meta property="og:locale" content="en_US">
 
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="MP3aud.io | Browser Audio Stream Recorder &amp; Stereo Wave">
+    <meta name="twitter:title" content="MP3aud.io | Free Browser Audio Recorder &amp; Stereo Wave Studio">
     <meta name="twitter:description"
-        content="Record streamed tracks with a continuous stereo recording wave and Left/Right channel meters, auto-split songs on silence, and save MP3/WAV straight to your device.">
+        content="Record streamed tracks with a continuous stereo wave, L/R meters, auto-split on silence, AcoustID auto-tagging, and MP3/WAV export straight to disk.">
     <meta name="twitter:image" content="https://mp3aud.io/og-image.png">
 
     <link rel="icon" type="image/png" href="favicon.png">
@@ -38,6 +41,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
 
     <link rel="preconnect" href="https://www.googletagmanager.com">
+    <link rel="preload" as="image" href="images/luke_studio_right_cyan.webp" type="image/webp">
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-VGVP90K1M4"></script>
     <script>
         window.dataLayer = window.dataLayer || [];
@@ -46,22 +50,107 @@
         gtag('config', 'G-VGVP90K1M4');
     </script>
 
-    <link rel="stylesheet" href="studio.css?v=20261203_04">
+    <link rel="stylesheet" href="studio.css?v=20261203_05">
 
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@type": "WebApplication",
       "name": "MP3aud.io Browser Audio Stream Recorder",
+      "alternateName": "MP3aud.io",
       "url": "https://mp3aud.io/",
-      "description": "100% client-side browser audio recorder with continuous live stereo recording wave, Left/Right channel bars, and Audacity-style track splitting.",
+      "image": "https://mp3aud.io/og-image.png",
+      "screenshot": "https://mp3aud.io/og-image.png",
+      "description": "100% client-side browser audio recorder with continuous live stereo recording wave, Left/Right channel meters, Audacity-style silence track splitting, AcoustID auto-tagging, and 12+ hour Marathon disk-flush mode.",
       "applicationCategory": "MultimediaApplication",
       "operatingSystem": "Windows, macOS, Linux, ChromeOS, iOS, Android",
+      "browserRequirements": "Requires a modern HTML5 browser with Web Audio API support (Chrome or Edge recommended for tab audio capture).",
+      "featureList": [
+        "Browser tab and microphone stereo audio recording",
+        "Continuous live stereo waveform and Left/Right channel VU meters",
+        "Automatic song splitting on silence gaps and dead-air trimming",
+        "Local AcoustID fingerprinting for automatic ID3 metadata and cover art",
+        "12+ hour Marathon Mode with direct-to-folder disk flush and flat RAM usage",
+        "Client-side MP3 (128–320 kbps) and lossless 16-bit WAV export with zero uploads"
+      ],
+      "publisher": {
+        "@type": "Organization",
+        "name": "MP3aud.io",
+        "url": "https://mp3aud.io/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://mp3aud.io/logo.png"
+        }
+      },
       "offers": {
         "@type": "Offer",
         "price": "0",
         "priceCurrency": "USD"
       }
+    }
+    </script>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "name": "MP3aud.io",
+      "url": "https://mp3aud.io/"
+    }
+    </script>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "How do I record streaming audio from a browser tab to MP3?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Open your music or audio stream in one Chrome or Edge tab, open MP3aud.io in another tab, click Record, pick the tab playing audio with 'Share tab audio' checked, and return to MP3aud.io. Songs appear live on the stereo waveform and can be saved as 128–320 kbps MP3 or lossless WAV."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does MP3aud.io upload my audio files to a server?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. Recording, waveform editing, silence splitting, ID3 tagging, and MP3/WAV encoding run 100% locally inside your browser. Your audio never leaves your device."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How does automatic track splitting on silence work?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "When Live Auto-Split is enabled in Settings, MP3aud.io watches audio levels against your silence threshold (default -42 dB) and minimum gap duration (default 1.5 seconds). Whenever a quiet gap occurs between tracks, it automatically separates and trims each song into its own track."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I record long 12-hour or multi-day audio sessions without crashing my browser?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Click Marathon (12h+) to choose a local Save Folder on your hard drive or external USB drive. With Track-by-Track Flush enabled, each finished song is written straight to disk and immediately evicted from browser RAM so memory stays flat."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does MP3aud.io automatically add song titles, artist names, and album art?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Auto-Tag Songs uses local Chromaprint WASM fingerprinting and AcoustID lookup (without uploading your audio file) to populate title, artist, album, year, genre, and cover art directly into the exported MP3 ID3 tags."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I edit or split an existing MP3, WAV, or FLAC file?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Drag and drop any MP3, WAV, FLAC, M4A, OGG, or AAC file onto MP3aud.io (or click Open Audio) to view the stereo waveform, run Auto-Split on silence, trim, normalize, apply fade-in/fade-out, and export individual tracks."
+          }
+        }
+      ]
     }
     </script>
 </head>
@@ -79,8 +168,8 @@
     <div class="studio-page">
         <!-- 1. CLEAN HEADER -->
         <header class="studio-topbar">
-            <a href="index.html" class="brand-group">
-                <img src="logo.webp" alt="MP3aud.io" class="brand-logo" onerror="this.style.display='none'">
+            <a href="/" class="brand-group">
+                <img src="logo.webp" alt="MP3aud.io" class="brand-logo" width="36" height="36" onerror="this.style.display='none'">
                 <div class="brand-titles">
                     <span class="brand-name">MP3aud<span class="accent">.io</span></span>
                     <span class="brand-tag"><span class="local-badge-dot"></span> Browser Audio Recorder</span>
@@ -100,7 +189,10 @@
         </header>
 
         <main class="studio-container">
-            <h1 class="studio-tagline"><span class="tagline-force">The Force</span> Behind Your Music Library</h1>
+            <h1 class="studio-tagline">
+                <span class="tagline-force">The Force</span> Behind Your Music Library
+                <span class="tagline-sub">Free Browser Audio Recorder &amp; Live Stereo Wave Studio</span>
+            </h1>
 
             <!-- 2. SIMPLE 1-TAP RECORD, TRANSPORT & CONVENIENT L/R CHANNEL RECORDING BARS -->
             <section class="studio-card recorder-hero-card" aria-label="Record Transport and Stereo Channels">
@@ -444,12 +536,92 @@
                     </div>
                 </div>
             </section>
+
+            <!-- 5. BELOW-THE-FOLD OVERVIEW, FEATURES & FAQ (SEO & USER GUIDE) -->
+            <section class="studio-card studio-seo-card" aria-label="About MP3aud.io Browser Audio Recorder">
+                <div class="seo-section-head">
+                    <h2>Free Online Stereo Audio Recorder &amp; Auto-Splitter</h2>
+                    <p>
+                        Record streaming music tabs, microphone input, or local audio files directly in Chrome, Edge,
+                        Firefox, Safari, or mobile — with Audacity-style stereo waveforms, automatic track splitting,
+                        AcoustID auto-tagging, and zero server uploads.
+                    </p>
+                </div>
+
+                <div class="seo-features-grid">
+                    <div class="seo-feature-item">
+                        <h3>🖥️ Browser Tab &amp; Mic Capture</h3>
+                        <p>Record crisp digital stereo audio from any browser tab or mic without installing virtual loopback drivers.</p>
+                    </div>
+                    <div class="seo-feature-item">
+                        <h3>✂️ Live Auto-Split on Silence</h3>
+                        <p>Automatically separates back-to-back songs on quiet gaps and trims leading and trailing dead air.</p>
+                    </div>
+                    <div class="seo-feature-item">
+                        <h3>🏷️ AcoustID Auto-Tagging</h3>
+                        <p>Generates a local Chromaprint audio fingerprint to fill title, artist, album, year, genre, and cover art.</p>
+                    </div>
+                    <div class="seo-feature-item">
+                        <h3>🏃 Marathon Mode (12h+)</h3>
+                        <p>Writes each finished track straight to your chosen hard drive or USB folder and frees RAM immediately.</p>
+                    </div>
+                    <div class="seo-feature-item">
+                        <h3>🎚️ Waveform Editing Tools</h3>
+                        <p>Trim, cut, normalize volume, silence selections, and apply smooth fade-in or fade-out before exporting.</p>
+                    </div>
+                    <div class="seo-feature-item">
+                        <h3>💾 Studio MP3 &amp; Lossless WAV</h3>
+                        <p>Export 128, 192, 256, or 320 kbps MP3s with embedded ID3 tags, or uncompressed 16-bit stereo WAV files.</p>
+                    </div>
+                </div>
+
+                <div class="seo-faq-block">
+                    <h2>Frequently Asked Questions</h2>
+                    <details class="seo-faq-item">
+                        <summary>How do I record streaming audio from a browser tab to MP3?</summary>
+                        <p>Open your music or audio stream in one Chrome or Edge tab, open MP3aud.io in another tab, click <strong>Record</strong>, pick the tab playing audio with <strong>Share tab audio</strong> checked, and return to MP3aud.io. Songs appear live on the stereo waveform and export as 128–320 kbps MP3 or lossless WAV.</p>
+                    </details>
+                    <details class="seo-faq-item">
+                        <summary>Does MP3aud.io upload my audio files to a server?</summary>
+                        <p>No. Recording, waveform editing, silence splitting, ID3 tagging, and MP3/WAV encoding run 100% locally inside your browser. Your audio never leaves your device.</p>
+                    </details>
+                    <details class="seo-faq-item">
+                        <summary>How does automatic track splitting on silence work?</summary>
+                        <p>When <strong>Live Auto-Split</strong> is enabled in <strong>✂️ Settings</strong>, MP3aud.io monitors audio levels against your silence threshold (default <code>-42 dB</code>) and minimum gap duration (default <code>1.5 s</code>). Whenever a quiet gap appears between tracks, it separates and trims each song automatically.</p>
+                    </details>
+                    <details class="seo-faq-item">
+                        <summary>Can I record long 12-hour or multi-day sessions without crashing my browser?</summary>
+                        <p>Yes. Click <strong>🏃 Marathon (12h+)</strong> to choose a local Save Folder on your hard drive or external USB drive. With <strong>Track-by-Track Flush</strong> enabled, each finished song is written directly to disk and immediately evicted from browser RAM so memory stays flat.</p>
+                    </details>
+                    <details class="seo-faq-item">
+                        <summary>Does MP3aud.io automatically add song titles, artist names, and album art?</summary>
+                        <p>Yes. <strong>Auto-Tag Songs</strong> uses local Chromaprint WASM fingerprinting and AcoustID lookup (without uploading your audio file) to embed title, artist, album, year, genre, and cover art into your exported MP3 ID3 tags.</p>
+                    </details>
+                    <details class="seo-faq-item">
+                        <summary>Can I edit or split an existing MP3, WAV, or FLAC file?</summary>
+                        <p>Yes. Drag and drop any MP3, WAV, FLAC, M4A, OGG, or AAC file onto MP3aud.io (or click <strong>Open Audio</strong>) to inspect the stereo waveform, run Auto-Split on silence, trim, normalize, fade, and save individual tracks.</p>
+                    </details>
+                </div>
+
+                <div class="seo-guides-strip">
+                    <span class="seo-guides-label">Guides &amp; Resources:</span>
+                    <a href="/blog/how-to-record-streaming-audio-in-browser.html">Record Streaming Audio Guide</a>
+                    <a href="/blog/how-to-add-album-art-to-mp3.html">Add Album Art to MP3</a>
+                    <a href="/blog/best-free-mp3-taggers-2026.html">Best Free MP3 Taggers</a>
+                    <a href="/video-to-ringtone.html">iPhone &amp; Android Ringtone Guide</a>
+                    <a href="/blog/">All Blog Guides →</a>
+                </div>
+            </section>
         </main>
 
         <!-- 6. MINIMAL FOOTER -->
         <footer class="studio-footer">
             <span>100% Browser-Based &bull; Zero Uploads</span>
             <div class="footer-links">
+                <a href="/blog/" class="ghost-link-btn">Blog</a>
+                <span>&middot;</span>
+                <a href="/video-to-ringtone.html" class="ghost-link-btn">Ringtones</a>
+                <span>&middot;</span>
                 <button type="button" class="ghost-link-btn" onclick="openModal('aboutModal')">About</button>
                 <span>&middot;</span>
                 <button type="button" class="ghost-link-btn" onclick="openModal('privacyModal')">Privacy</button>

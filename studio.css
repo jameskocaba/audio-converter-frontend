@@ -64,7 +64,7 @@ body::before {
     inset: 0;
     z-index: -1;
     background-color: #070d17;
-    background-image: url('images/luke_studio_right_cyan.jpg');
+    background-image: url('images/luke_studio_right_cyan.webp');
     background-position: center center;
     background-size: cover;
     background-repeat: no-repeat;
@@ -219,6 +219,16 @@ body::before {
 .studio-tagline .tagline-force {
     color: #7dd3fc;
     text-shadow: 0 0 12px rgba(56, 189, 248, 0.85), 0 0 26px rgba(34, 211, 238, 0.55), 0 2px 8px rgba(2, 6, 23, 0.95);
+}
+
+.studio-tagline .tagline-sub {
+    display: block;
+    margin-top: 3px;
+    font-size: clamp(0.76rem, 1.35vw, 0.88rem);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: rgba(226, 232, 240, 0.92);
+    text-shadow: 0 1px 6px rgba(2, 6, 23, 0.95);
 }
 
 .studio-card {
@@ -1643,6 +1653,9 @@ body::before {
     font-weight: 600;
     cursor: pointer;
     padding: 4px 10px;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
     transition: background 0.15s ease, border-color 0.15s ease;
 }
 
@@ -1650,6 +1663,148 @@ body::before {
     background: rgba(15, 23, 42, 0.65);
     border-color: rgba(255, 255, 255, 0.42);
     color: #ffffff;
+}
+
+/* ==========================================================================
+   5B. BELOW-THE-FOLD SEO OVERVIEW, FEATURES & FAQ
+   ========================================================================== */
+.studio-seo-card {
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.seo-section-head h2,
+.seo-faq-block h2 {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    margin-bottom: 6px;
+    letter-spacing: -0.01em;
+}
+
+.seo-section-head p {
+    font-size: 0.86rem;
+    line-height: 1.55;
+    color: var(--text-secondary);
+}
+
+.seo-features-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.seo-feature-item {
+    background: var(--bg-control);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 11px 12px;
+}
+
+.seo-feature-item h3 {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+}
+
+.seo-feature-item p {
+    font-size: 0.79rem;
+    line-height: 1.45;
+    color: var(--text-muted);
+}
+
+.seo-faq-block {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.seo-faq-item {
+    background: var(--bg-control);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 9px 12px;
+}
+
+.seo-faq-item summary {
+    cursor: pointer;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.seo-faq-item summary::-webkit-details-marker {
+    display: none;
+}
+
+.seo-faq-item summary::after {
+    content: "+";
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--wave-cyan);
+    flex-shrink: 0;
+}
+
+.seo-faq-item[open] summary::after {
+    content: "−";
+}
+
+.seo-faq-item p {
+    margin-top: 8px;
+    font-size: 0.82rem;
+    line-height: 1.55;
+    color: var(--text-secondary);
+}
+
+.seo-guides-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-subtle);
+    font-size: 0.79rem;
+}
+
+.seo-guides-label {
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.seo-guides-strip a {
+    color: var(--wave-cyan);
+    font-weight: 600;
+    text-decoration: none;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid var(--border-subtle);
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.seo-guides-strip a:hover {
+    background: #ffffff;
+    color: var(--brand-orange);
+}
+
+@media (max-width: 720px) {
+    .seo-features-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 500px) {
+    .seo-features-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 /* ==========================================================================

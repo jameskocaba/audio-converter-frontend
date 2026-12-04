@@ -1,0 +1,71 @@
+services:
+  - type: web
+    name: mp3audio-frontend
+    runtime: static
+    buildCommand: ""
+    staticPublishPath: .
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: X-Frame-Options
+        value: SAMEORIGIN
+      - path: /images/*
+        name: Cache-Control
+        value: public, max-age=2592000, immutable
+      - path: /vendor/*
+        name: Cache-Control
+        value: public, max-age=2592000, immutable
+      - path: /*.webp
+        name: Cache-Control
+        value: public, max-age=2592000
+      - path: /*.png
+        name: Cache-Control
+        value: public, max-age=2592000
+      - path: /*.css
+        name: Cache-Control
+        value: public, max-age=86400
+      - path: /*.js
+        name: Cache-Control
+        value: public, max-age=86400
+    routes:
+      - type: redirect
+        source: /ai-audio-enhancer.html
+        destination: /
+      - type: redirect
+        source: /ai-audio-enhancer
+        destination: /
+      - type: redirect
+        source: /audio-inspector.html
+        destination: /
+      - type: redirect
+        source: /audio-inspector
+        destination: /
+      - type: redirect
+        source: /shop.html
+        destination: /
+      - type: redirect
+        source: /shop
+        destination: /
+      - type: redirect
+        source: /supported-sites.html
+        destination: /
+      - type: redirect
+        source: /supported-sites
+        destination: /
+      - type: redirect
+        source: /top-album-art.html
+        destination: /
+      - type: redirect
+        source: /top-album-art
+        destination: /
+      - type: redirect
+        source: /preview-concept.html
+        destination: /
+      - type: redirect
+        source: /index.html
+        destination: /

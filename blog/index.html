@@ -4,18 +4,41 @@
     <meta charset="UTF-8">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MP3aud.io Blog — Guides, Tips & Tutorials for Music Lovers</title>
-    <meta name="description" content="Learn how to add album art to MP3s, embed synced lyrics, boost audio quality, and manage your music library. Free guides from the MP3aud.io team.">
+    <title>MP3aud.io Blog — Browser Audio Recording, Tagging &amp; Music Library Guides</title>
+    <meta name="description" content="Free guides on recording streaming audio in your browser, auto-splitting songs on silence, adding MP3 album art, embedding synced lyrics, and organizing your music library.">
+    <meta name="author" content="MP3aud.io">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://mp3aud.io/blog/">
-    <meta property="og:title" content="MP3aud.io Blog — Guides & Tutorials for Music Lovers">
-    <meta property="og:description" content="Free guides on MP3 tagging, album art embedding, synced lyrics, and audio enhancement.">
-    <meta property="og:url" content="https://mp3aud.io/blog/">
+
     <meta property="og:type" content="website">
-    <meta property="og:image" content="https://mp3aud.io/og-image.jpg">
+    <meta property="og:site_name" content="MP3aud.io">
+    <meta property="og:locale" content="en_US">
+    <meta property="og:title" content="MP3aud.io Blog — Browser Audio Recording &amp; Music Library Guides">
+    <meta property="og:description" content="Free guides on recording browser tab audio to MP3, auto-splitting tracks on silence, album art tagging, and synced lyrics.">
+    <meta property="og:url" content="https://mp3aud.io/blog/">
+    <meta property="og:image" content="https://mp3aud.io/og-image.png">
+    <meta property="og:image:width" content="1024">
+    <meta property="og:image:height" content="1024">
+    <meta property="og:image:alt" content="MP3aud.io Browser Audio Recorder and Music Library Blog">
+
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="MP3aud.io Blog — Browser Audio Recording &amp; Music Library Guides">
+    <meta name="twitter:description" content="Free guides on recording browser tab audio to MP3, auto-splitting tracks on silence, album art tagging, and synced lyrics.">
+    <meta name="twitter:image" content="https://mp3aud.io/og-image.png">
+
     <link rel="icon" type="image/png" href="../favicon.png">
     <link rel="apple-touch-icon" href="../favicon.png">
     <meta name="theme-color" content="#FF5500">
+
+    <link rel="preconnect" href="https://www.googletagmanager.com">
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-VGVP90K1M4"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('js', new Date());
+        gtag('config', 'G-VGVP90K1M4');
+    </script>
+
     <link rel="stylesheet" href="../style.css">
     <link rel="stylesheet" href="blog.css">
 
@@ -25,12 +48,26 @@
       "@type": "Blog",
       "name": "MP3aud.io Blog",
       "url": "https://mp3aud.io/blog/",
-      "description": "Guides, tips, and tutorials for managing and enhancing your music library.",
+      "description": "Guides, tips, and tutorials for browser audio recording, auto-splitting tracks, and managing your music library.",
       "publisher": {
         "@type": "Organization",
         "name": "MP3aud.io",
-        "url": "https://mp3aud.io"
+        "url": "https://mp3aud.io/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://mp3aud.io/logo.png"
+        }
       }
+    }
+    </script>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://mp3aud.io/" },
+        { "@type": "ListItem", "position": 2, "name": "Blog", "item": "https://mp3aud.io/blog/" }
+      ]
     }
     </script>
 </head>
@@ -45,32 +82,20 @@
                         <line x1="3" y1="18" x2="21" y2="18"></line>
                     </svg>
                 </button>
-                <a href="../index.html" class="header-brand">
+                <a href="/" class="header-brand">
                     <img src="../logo.webp" alt="MP3aud.io Logo" class="header-logo">
                 </a>
             </div>
             <nav class="header-nav" aria-label="Main Navigation">
                 <ul class="header-nav-list">
-                    <li><a href="../index.html" class="header-nav-link">Converter</a></li>
-                    <li><a href="../video-to-ringtone.html" class="header-nav-link">Ringtone Maker</a></li>
-                    <li><a href="../ai-audio-enhancer.html" class="header-nav-link">Audio Enhancer</a></li>
-                    <li><a href="../audio-inspector.html" class="header-nav-link">Audio Inspector</a></li>
-                    <li><a href="../supported-sites.html" class="header-nav-link">Supported Sites</a></li>
-                    <li><a href="../top-album-art.html" class="header-nav-link">Top Album Art</a></li>
-                    <li><a href="../shop.html" class="header-nav-link">Gear Shop</a></li>
-                    <li><a href="index.html" class="header-nav-link active">Blog</a></li>
+                    <li><a href="/" class="header-nav-link">Audio Recorder</a></li>
+                    <li><a href="/video-to-ringtone.html" class="header-nav-link">Ringtone Guide</a></li>
+                    <li><a href="/blog/" class="header-nav-link active">Blog</a></li>
                 </ul>
             </nav>
             <div class="header-actions">
-                <a href="../index.html#accountSection" id="headerLoginLink" class="header-auth-link">Sign In / Pricing</a>
-                <div id="headerUserNav" class="header-user-badge hidden">
-                    <a href="../index.html#accountSection" class="header-credit-chip" title="View credits &amp; account">
-                        <span class="header-credit-icon">⚡</span>
-                        <span class="header-credit-text"><strong id="headerPaidCreditsDisplay">0</strong> Credits</span>
-                    </a>
-                    <button id="headerLogoutBtn" class="header-logout-chip" title="Sign Out">Log Out</button>
-                </div>
-                <a href="https://www.instagram.com/mp3aud.io?igsh=ZXljNzMxaGtqdWwz&utm_source=qr" target="_blank"
+                <a href="/" class="header-auth-link">Open Studio</a>
+                <a href="https://www.instagram.com/mp3aud.io?igsh=ZXljNzMxaGtqdWwz&utm_source=qr" target="_blank" rel="noopener noreferrer"
                     aria-label="Follow us on Instagram"
                     style="color: #64748b; display: flex; align-items: center; transition: color 0.2s;">
                     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -89,14 +114,27 @@
 
                 <header class="logo-container">
                     <h1 class="main-headline">MP3aud.io Blog</h1>
-                    <p class="h1-subtext">Guides, tips &amp; tutorials for getting the most out of your music library — album art, lyrics, audio quality, and more.</p>
+                    <p class="h1-subtext">Guides, tips &amp; tutorials for recording streaming audio in your browser, auto-splitting songs, and managing your MP3 library.</p>
                 </header>
 
                 <!-- Blog Posts -->
                 <div class="blog-posts-list">
 
                     <article class="blog-post-card fade-in">
-                        <span class="blog-post-badge">🔥 Breaking News</span>
+                        <span class="blog-post-badge">🎙️ Featured Guide</span>
+                        <div class="blog-post-meta">
+                            <span class="blog-post-cat">Recording Guide</span>
+                            <span class="blog-post-date">December 3, 2026</span>
+                        </div>
+                        <h2 class="blog-post-title">
+                            <a href="how-to-record-streaming-audio-in-browser.html">How to Record Streaming Audio in Your Browser &amp; Auto-Split Tracks (No Install)</a>
+                        </h2>
+                        <p class="blog-post-excerpt">Capture browser tab audio, mic input, or local mixes with a live stereo recording wave, automatic track splitting on silence, AcoustID auto-tagging, and 12+ hour Marathon Mode — 100% locally in your browser.</p>
+                        <a href="how-to-record-streaming-audio-in-browser.html" class="blog-post-read-more">Read Guide →</a>
+                    </article>
+
+                    <article class="blog-post-card fade-in">
+                        <span class="blog-post-badge">🔥 Industry News</span>
                         <div class="blog-post-meta">
                             <span class="blog-post-cat">Industry News</span>
                             <span class="blog-post-date">August 21, 2026</span>
@@ -109,7 +147,7 @@
                     </article>
 
                     <article class="blog-post-card fade-in">
-                        <span class="blog-post-badge">⭐ Most Popular</span>
+                        <span class="blog-post-badge">⭐ Popular</span>
                         <div class="blog-post-meta">
                             <span class="blog-post-cat">Tutorial</span>
                             <span class="blog-post-date">August 8, 2026</span>
@@ -170,6 +208,5 @@
             card.style.animationDelay = `${i * 0.08}s`;
         });
     </script>
-    <script src="../auth-nav.js"></script>
 </body>
 </html>
