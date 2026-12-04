@@ -1764,37 +1764,6 @@ body::before {
     color: var(--text-secondary);
 }
 
-.seo-guides-strip {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    padding-top: 10px;
-    border-top: 1px solid var(--border-subtle);
-    font-size: 0.79rem;
-}
-
-.seo-guides-label {
-    font-weight: 700;
-    color: var(--text-primary);
-}
-
-.seo-guides-strip a {
-    color: var(--wave-cyan);
-    font-weight: 600;
-    text-decoration: none;
-    padding: 3px 9px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.72);
-    border: 1px solid var(--border-subtle);
-    transition: background 0.15s ease, color 0.15s ease;
-}
-
-.seo-guides-strip a:hover {
-    background: #ffffff;
-    color: var(--brand-orange);
-}
-
 @media (max-width: 720px) {
     .seo-features-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));

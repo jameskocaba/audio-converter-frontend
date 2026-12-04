@@ -64,6 +64,18 @@ services:
         source: /top-album-art
         destination: /
       - type: redirect
+        source: /video-to-ringtone.html
+        destination: /
+      - type: redirect
+        source: /video-to-ringtone
+        destination: /
+      - type: redirect
+        source: /blog
+        destination: /
+      - type: redirect
+        source: /blog/*
+        destination: /
+      - type: redirect
         source: /preview-concept.html
         destination: /
       - type: redirect
