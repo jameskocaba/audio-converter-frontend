@@ -2219,6 +2219,68 @@ body::before {
     color: var(--text-secondary);
 }
 
+/* Built-In Song Recognition & Auto-Tagging SEO Callout */
+.seo-recognition-callout {
+    margin-top: 16px;
+    padding: 16px;
+    border-radius: var(--radius-md);
+    background: rgba(2, 132, 199, 0.08);
+    border: 1px solid rgba(2, 132, 199, 0.24);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.seo-recognition-head h2 {
+    font-size: 1.05rem;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+}
+
+.seo-recognition-head p {
+    font-size: 0.84rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+}
+
+.seo-recognition-steps {
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+}
+
+.seo-recognition-steps li {
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 11px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.seo-recognition-steps strong {
+    font-size: 0.84rem;
+    color: var(--text-primary);
+}
+
+.seo-recognition-steps span {
+    font-size: 0.78rem;
+    line-height: 1.45;
+    color: var(--text-secondary);
+}
+
+.seo-recognition-steps a {
+    color: var(--brand-orange);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.seo-recognition-steps a:hover {
+    text-decoration: underline;
+}
+
 :where(button, a, input, select, summary):focus-visible {
     outline: 2px solid var(--brand-orange);
     outline-offset: 2px;

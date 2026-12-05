@@ -6,12 +6,12 @@
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
-    <title>MP3aud.io | Free Browser Audio Recorder &amp; Live Stereo Wave Studio</title>
-    <meta name="title" content="MP3aud.io | Free Browser Audio Recorder &amp; Live Stereo Wave Studio">
+    <title>MP3aud.io | Free Browser Audio Recorder, Song Recognition &amp; MP3 Auto-Tagger</title>
+    <meta name="title" content="MP3aud.io | Free Browser Audio Recorder, Song Recognition &amp; MP3 Auto-Tagger">
     <meta name="description"
-        content="Record streaming audio, browser tabs, mic, and local files right in your browser like Audacity. Watch the live stereo wave, auto-split songs on silence, auto-tag via AcoustID, and save MP3 or WAV straight to your drive.">
+        content="Record streaming audio, browser tabs, mic, or local files with automatic song recognition and MP3 ID3 tagging right in your browser. Live stereo wave, auto-split on silence, local AcoustID fingerprinting for title, artist &amp; cover art, and zero uploads.">
     <meta name="keywords"
-        content="browser audio recorder, record streaming audio, record browser tab audio to mp3, stereo recording wave, audacity in browser, auto split tracks on silence, marathon audio recorder, save mp3 to hard drive">
+        content="browser audio recorder, online song recognition, identify mp3 song online, mp3 auto tagger, automatic id3 tagger, acoustid browser, chromaprint wasm, musicbrainz picard online alternative, embed album cover art mp3, record streaming audio, record browser tab audio to mp3, auto split tracks on silence, marathon audio recorder">
     <meta name="author" content="MP3aud.io">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://mp3aud.io/">
@@ -19,19 +19,19 @@
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://mp3aud.io/">
     <meta property="og:site_name" content="MP3aud.io">
-    <meta property="og:title" content="MP3aud.io | Free Browser Audio Recorder &amp; Live Stereo Wave Studio">
+    <meta property="og:title" content="MP3aud.io | Browser Audio Recorder, Song Recognition &amp; MP3 Auto-Tagger">
     <meta property="og:description"
-        content="100% browser-based audio recorder like Audacity. Capture streamed tracks with a live stereo recording wave, L/R channel meters, auto-split on silence, AcoustID tagging, and MP3/WAV saving.">
+        content="100% browser-based stereo audio recorder with built-in song recognition and MP3 auto-tagging. Capture tabs or files, auto-split on silence, identify songs via local AcoustID fingerprinting, embed album art, and save MP3/WAV with zero uploads.">
     <meta property="og:image" content="https://mp3aud.io/og-image.png">
     <meta property="og:image:width" content="1024">
     <meta property="og:image:height" content="1024">
-    <meta property="og:image:alt" content="MP3aud.io Browser Audio Stream Recorder and Stereo Wave Studio">
+    <meta property="og:image:alt" content="MP3aud.io Browser Audio Recorder, Song Recognition and MP3 Auto-Tagger Studio">
     <meta property="og:locale" content="en_US">
 
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="MP3aud.io | Free Browser Audio Recorder &amp; Stereo Wave Studio">
+    <meta name="twitter:title" content="MP3aud.io | Browser Audio Recorder, Song Recognition &amp; MP3 Auto-Tagger">
     <meta name="twitter:description"
-        content="Record streamed tracks with a continuous stereo wave, L/R meters, auto-split on silence, AcoustID auto-tagging, and MP3/WAV export straight to disk.">
+        content="Record streamed tracks or open MP3/WAV/FLAC files with live stereo wave, auto-split on silence, local AcoustID song recognition, automatic ID3 tagging &amp; cover art, and zero uploads.">
     <meta name="twitter:image" content="https://mp3aud.io/og-image.png">
 
     <link rel="icon" type="image/png" href="favicon.png">
@@ -52,28 +52,29 @@
         gtag('config', 'G-VGVP90K1M4');
     </script>
 
-    <link rel="stylesheet" href="studio.css?v=20261205_01">
+    <link rel="stylesheet" href="studio.css?v=20261205_02">
 
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@type": "WebApplication",
-      "name": "MP3aud.io Browser Audio Stream Recorder",
+      "name": "MP3aud.io Browser Audio Recorder, Song Recognition & MP3 Auto-Tagger",
       "alternateName": "MP3aud.io",
       "url": "https://mp3aud.io/",
       "image": "https://mp3aud.io/og-image.png",
       "screenshot": "https://mp3aud.io/og-image.png",
-      "description": "100% client-side browser audio recorder with continuous live stereo recording wave, Left/Right channel meters, Audacity-style silence track splitting, AcoustID auto-tagging, and 12+ hour Marathon disk-flush mode.",
+      "description": "100% client-side browser audio recorder, song recognition engine, and MP3 auto-tagger with continuous live stereo waveform, Left/Right VU meters, silence track splitting, local Chromaprint WASM + AcoustID fingerprinting for ID3 tags and album art, and 12+ hour Marathon disk-flush mode.",
       "applicationCategory": "MultimediaApplication",
       "operatingSystem": "Windows, macOS, Linux, ChromeOS, iOS, Android",
       "browserRequirements": "Requires a modern HTML5 browser with Web Audio API support (Chrome or Edge recommended for tab audio capture).",
       "featureList": [
-        "Browser tab and microphone stereo audio recording",
+        "Automatic song recognition in the browser using local Chromaprint WASM acoustic fingerprinting",
+        "Automatic MP3 ID3v2 tagging (title, artist, album, year, genre, track number) and cover art via AcoustID & MusicBrainz",
+        "Browser tab, USB turntable/interface, and microphone stereo audio recording",
         "Continuous live stereo waveform and Left/Right channel VU meters",
         "Automatic song splitting on silence gaps and dead-air trimming",
-        "Local AcoustID fingerprinting for automatic ID3 metadata and cover art",
         "12+ hour Marathon Mode with direct-to-folder disk flush and flat RAM usage",
-        "Client-side MP3 (128–320 kbps) and lossless 16-bit WAV export with zero uploads"
+        "Client-side MP3 (128–320 kbps) and lossless 16-bit WAV export with zero audio uploads"
       ],
       "publisher": {
         "@type": "Organization",
@@ -138,18 +139,18 @@
         },
         {
           "@type": "Question",
-          "name": "Does MP3aud.io automatically add song titles, artist names, and album art?",
+          "name": "Does MP3aud.io automatically recognize songs and add titles, artist names, and album art?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. Auto-Tag Songs uses local Chromaprint WASM fingerprinting and AcoustID lookup (without uploading your audio file) to populate title, artist, album, year, genre, and cover art directly into the exported MP3 ID3 tags."
+            "text": "Yes. MP3aud.io includes built-in browser song recognition powered by local WebAssembly Chromaprint fingerprinting and AcoustID/MusicBrainz lookup. Without uploading your audio file or installing desktop tools like MusicBrainz Picard, it identifies songs and embeds title, artist, album, year, genre, and cover art directly into your exported MP3 ID3 tags."
           }
         },
         {
           "@type": "Question",
-          "name": "Can I edit or split an existing MP3, WAV, or FLAC file?",
+          "name": "Can I identify and auto-tag existing untagged MP3, WAV, or FLAC files online?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. Drag and drop any MP3, WAV, FLAC, M4A, OGG, or AAC file onto MP3aud.io (or click Open Audio) to view the stereo waveform, run Auto-Split on silence, trim, normalize, apply fade-in/fade-out, and export individual tracks."
+            "text": "Yes. Drag and drop any untagged MP3, WAV, FLAC, M4A, OGG, or AAC file onto MP3aud.io (or click Open Audio). It reads existing ID3 tags, runs local acoustic song recognition via Chromaprint WASM + AcoustID, fills in missing metadata and album artwork, lets you split or edit the stereo waveform, and saves properly tagged MP3s locally."
           }
         }
       ]
@@ -197,7 +198,7 @@
         <main class="studio-container">
             <h1 class="studio-tagline">
                 <span class="tagline-force">The Force</span> Behind Your Music Library
-                <span class="tagline-sub">Free Browser Audio Recorder &amp; Live Stereo Wave Studio</span>
+                <span class="tagline-sub">Free Browser Audio Recorder, Song Recognition &amp; MP3 Auto-Tagger</span>
             </h1>
 
             <!-- 2. SIMPLE 1-TAP RECORD, TRANSPORT & CONVENIENT L/R CHANNEL RECORDING BARS -->
@@ -569,28 +570,29 @@
             </section>
 
             <!-- 5. BELOW-THE-FOLD OVERVIEW, FEATURES & FAQ (SEO & USER GUIDE) -->
-            <section class="studio-card studio-seo-card" aria-label="About MP3aud.io Browser Audio Recorder">
+            <section class="studio-card studio-seo-card" aria-label="About MP3aud.io Browser Audio Recorder and Song Recognition">
                 <div class="seo-section-head">
-                    <h2>Free Online Stereo Audio Recorder &amp; Auto-Splitter</h2>
+                    <h2>Free Online Stereo Audio Recorder, Song Recognition &amp; MP3 Auto-Tagger</h2>
                     <p>
-                        Record streaming music tabs, microphone input, or local audio files directly in Chrome, Edge,
-                        Firefox, Safari, or mobile — with Audacity-style stereo waveforms, automatic track splitting,
-                        AcoustID auto-tagging, and zero server uploads.
+                        Record streaming music tabs, USB turntables, microphones, or drop existing MP3/WAV/FLAC files
+                        directly in Chrome, Edge, Firefox, Safari, or mobile — with Audacity-style stereo waveforms,
+                        automatic silence splitting, built-in <strong>Chromaprint WASM &amp; AcoustID song recognition</strong>
+                        for automatic ID3 tagging and album cover art, and zero server uploads.
                     </p>
                 </div>
 
                 <div class="seo-features-grid">
                     <div class="seo-feature-item">
                         <h3>🖥️ Browser Tab &amp; Mic Capture</h3>
-                        <p>Record crisp digital stereo audio from any browser tab or mic without installing virtual loopback drivers.</p>
+                        <p>Record crisp digital stereo audio from any browser tab, mic, or USB turntable without installing virtual loopback drivers.</p>
                     </div>
                     <div class="seo-feature-item">
                         <h3>✂️ Live Auto-Split on Silence</h3>
                         <p>Automatically separates back-to-back songs on quiet gaps and trims leading and trailing dead air.</p>
                     </div>
                     <div class="seo-feature-item">
-                        <h3>🏷️ AcoustID Auto-Tagging</h3>
-                        <p>Generates a local Chromaprint audio fingerprint to fill title, artist, album, year, genre, and cover art.</p>
+                        <h3>🧬 Song Recognition &amp; ID3 Auto-Tagging</h3>
+                        <p>Runs local Chromaprint WASM acoustic fingerprinting + AcoustID right in your browser (no MusicBrainz Picard install) to identify songs and embed title, artist, album, year, genre, and cover art.</p>
                     </div>
                     <div class="seo-feature-item">
                         <h3>🏃 Marathon Mode (12h+)</h3>
@@ -602,8 +604,33 @@
                     </div>
                     <div class="seo-feature-item">
                         <h3>💾 Studio MP3 &amp; Lossless WAV</h3>
-                        <p>Export 128, 192, 256, or 320 kbps MP3s with embedded ID3 tags, or uncompressed 16-bit stereo WAV files.</p>
+                        <p>Export 128, 192, 256, or 320 kbps MP3s with embedded ID3v2 tags &amp; artwork, or uncompressed 16-bit stereo WAV files.</p>
                     </div>
+                </div>
+
+                <div class="seo-recognition-callout">
+                    <div class="seo-recognition-head">
+                        <h2>🧬 Built-In Browser Song Recognition &amp; Automatic MP3 Tagging</h2>
+                        <p>
+                            Unlike ordinary online MP3 tag editors that make you type everything manually — or desktop taggers
+                            that require installing software — MP3aud.io identifies unknown songs directly from their audio waveform
+                            inside your browser without uploading your files.
+                        </p>
+                    </div>
+                    <ol class="seo-recognition-steps">
+                        <li>
+                            <strong>1. Local Chromaprint WASM Fingerprint</strong>
+                            <span>Computes a tiny mathematical audio fingerprint locally on your device — your actual MP3 or WAV never leaves your browser.</span>
+                        </li>
+                        <li>
+                            <strong>2. AcoustID &amp; MusicBrainz Match</strong>
+                            <span>Automatically recognizes song title, artist, album, release year, genre, and high-resolution album cover art as each track finishes.</span>
+                        </li>
+                        <li>
+                            <strong>3. Clean ID3v2 Tags Embedded</strong>
+                            <span>Writes full ID3 metadata and cover artwork straight into your saved MP3 files (with inline editing anytime). <a href="/mp3-auto-tagger.html">Learn how auto-tagging works →</a></span>
+                        </li>
+                    </ol>
                 </div>
 
                 <div class="seo-guides-block">
@@ -647,12 +674,12 @@
                         <p>Yes. Click <strong>🏃 Marathon (12h+)</strong> to choose a local Save Folder on your hard drive or external USB drive. With <strong>Track-by-Track Flush</strong> enabled, each finished song is written directly to disk and immediately evicted from browser RAM so memory stays flat.</p>
                     </details>
                     <details class="seo-faq-item">
-                        <summary>Does MP3aud.io automatically add song titles, artist names, and album art?</summary>
-                        <p>Yes. <strong>Auto-Tag Songs</strong> uses local Chromaprint WASM fingerprinting and AcoustID lookup (without uploading your audio file) to embed title, artist, album, year, genre, and cover art into your exported MP3 ID3 tags.</p>
+                        <summary>Does MP3aud.io automatically recognize songs and add titles, artist names, and album art?</summary>
+                        <p>Yes. MP3aud.io includes built-in browser song recognition powered by local WebAssembly Chromaprint fingerprinting and AcoustID/MusicBrainz lookup. Without uploading your audio file or installing desktop tools like MusicBrainz Picard, it identifies songs and embeds title, artist, album, year, genre, and cover art directly into your exported MP3 ID3 tags.</p>
                     </details>
                     <details class="seo-faq-item">
-                        <summary>Can I edit or split an existing MP3, WAV, or FLAC file?</summary>
-                        <p>Yes. Drag and drop any MP3, WAV, FLAC, M4A, OGG, or AAC file onto MP3aud.io (or click <strong>Open Audio</strong>) to inspect the stereo waveform, run Auto-Split on silence, trim, normalize, fade, and save individual tracks.</p>
+                        <summary>Can I identify and auto-tag existing untagged MP3, WAV, or FLAC files online?</summary>
+                        <p>Yes. Drag and drop any untagged MP3, WAV, FLAC, M4A, OGG, or AAC file onto MP3aud.io (or click <strong>Open Audio</strong>). It reads existing ID3 tags, runs local acoustic song recognition via Chromaprint WASM + AcoustID, fills in missing metadata and album artwork, lets you split or edit the stereo waveform, and saves properly tagged MP3s locally.</p>
                     </details>
                 </div>
             </section>
