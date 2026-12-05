@@ -2281,6 +2281,36 @@ body::before {
     text-decoration: underline;
 }
 
+/* Skipped Commercial / Short-Clip Track Styling */
+.track-row-card.is-skipped-ad {
+    opacity: 0.66;
+    background: rgba(241, 245, 249, 0.52);
+    border-style: dashed;
+    border-color: rgba(148, 163, 184, 0.55);
+}
+
+.track-row-card.is-skipped-ad .track-title-input {
+    text-decoration: line-through;
+    color: var(--text-muted);
+}
+
+.track-tag-pill.is-skipped-ad {
+    background: rgba(217, 119, 6, 0.14);
+    border: 1px solid rgba(217, 119, 6, 0.35);
+    color: #92400e;
+}
+
+.row-icon-btn.row-keep-btn {
+    background: rgba(5, 150, 105, 0.14);
+    border-color: rgba(5, 150, 105, 0.42);
+    color: #065f46;
+    font-weight: 700;
+}
+
+.row-icon-btn.row-keep-btn:hover {
+    background: rgba(5, 150, 105, 0.24);
+}
+
 :where(button, a, input, select, summary):focus-visible {
     outline: 2px solid var(--brand-orange);
     outline-offset: 2px;

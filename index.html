@@ -9,9 +9,9 @@
     <title>MP3aud.io | Free Browser Audio Recorder, Song Recognition &amp; MP3 Auto-Tagger</title>
     <meta name="title" content="MP3aud.io | Free Browser Audio Recorder, Song Recognition &amp; MP3 Auto-Tagger">
     <meta name="description"
-        content="Record streaming audio, browser tabs, mic, or local files with automatic song recognition and MP3 ID3 tagging right in your browser. Live stereo wave, auto-split on silence, local AcoustID fingerprinting for title, artist &amp; cover art, and zero uploads.">
+        content="Record streaming audio, internet radio, browser tabs, mic, or local files and automatically capture song names, artists, and album art right in your browser. Auto-split tracks on silence, skip commercials &amp; station IDs, and save MP3 or WAV with zero uploads.">
     <meta name="keywords"
-        content="browser audio recorder, online song recognition, identify mp3 song online, mp3 auto tagger, automatic id3 tagger, acoustid browser, chromaprint wasm, musicbrainz picard online alternative, embed album cover art mp3, record streaming audio, record browser tab audio to mp3, auto split tracks on silence, marathon audio recorder">
+        content="browser audio recorder, record streaming music with song names and artists, internet radio recorder auto split, skip commercials audio recorder, online song recognition, identify mp3 song online, mp3 auto tagger, automatic id3 tagger, acoustid browser, chromaprint wasm, musicbrainz picard online alternative, embed album cover art mp3, record browser tab audio to mp3, auto split tracks on silence, marathon audio recorder">
     <meta name="author" content="MP3aud.io">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://mp3aud.io/">
@@ -52,7 +52,7 @@
         gtag('config', 'G-VGVP90K1M4');
     </script>
 
-    <link rel="stylesheet" href="studio.css?v=20261205_02">
+    <link rel="stylesheet" href="studio.css?v=20261205_03">
 
     <script type="application/ld+json">
     {
@@ -69,8 +69,9 @@
       "browserRequirements": "Requires a modern HTML5 browser with Web Audio API support (Chrome or Edge recommended for tab audio capture).",
       "featureList": [
         "Automatic song recognition in the browser using local Chromaprint WASM acoustic fingerprinting",
-        "Automatic MP3 ID3v2 tagging (title, artist, album, year, genre, track number) and cover art via AcoustID & MusicBrainz",
-        "Browser tab, USB turntable/interface, and microphone stereo audio recording",
+        "Automatically captures song names, artists, albums, year, genre, and cover art into MP3 ID3v2 tags",
+        "Smart Commercial & Short-Clip Filter to automatically skip ads, station IDs, and spoken breaks",
+        "Browser tab, internet radio, USB turntable/interface, and microphone stereo audio recording",
         "Continuous live stereo waveform and Left/Right channel VU meters",
         "Automatic song splitting on silence gaps and dead-air trimming",
         "12+ hour Marathon Mode with direct-to-folder disk flush and flat RAM usage",
@@ -143,6 +144,14 @@
           "acceptedAnswer": {
             "@type": "Answer",
             "text": "Yes. MP3aud.io includes built-in browser song recognition powered by local WebAssembly Chromaprint fingerprinting and AcoustID/MusicBrainz lookup. Without uploading your audio file or installing desktop tools like MusicBrainz Picard, it identifies songs and embeds title, artist, album, year, genre, and cover art directly into your exported MP3 ID3 tags."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can MP3aud.io automatically skip commercials, station IDs, or DJ talk breaks while recording a stream?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. In Settings, enable Skip Short Ads & Bumpers (< 45s) to filter out 15–30 second commercials and station IDs, or enable Music-Only Filter (Skip Unrecognized) to use AcoustID song recognition so back-to-back promos and spoken announcements are automatically skipped while recognized songs are saved. Any skipped clip can still be restored in one click with Keep."
           }
         },
         {
@@ -286,6 +295,22 @@
                                             <span>Automatically tags title, artist, album, year, genre &amp; cover art via AcoustID (zero uploads).</span>
                                         </div>
                                         <input type="checkbox" id="autoIdentifyToggle" class="switch-input" checked>
+                                    </label>
+
+                                    <label class="split-toggle-card">
+                                        <div class="split-toggle-text">
+                                            <strong>🛡️ Skip Short Ads &amp; Bumpers (&lt; 45s)</strong>
+                                            <span>Auto-skips unrecognized clips under 45 seconds (15–30s commercials &amp; station IDs) with 1-click Keep.</span>
+                                        </div>
+                                        <input type="checkbox" id="skipShortAdsToggle" class="switch-input">
+                                    </label>
+
+                                    <label class="split-toggle-card">
+                                        <div class="split-toggle-text">
+                                            <strong>🎵 Music-Only Filter (Skip Unrecognized)</strong>
+                                            <span>Uses AcoustID song recognition to strip out ads, back-to-back promos &amp; announcer breaks — only matched songs save.</span>
+                                        </div>
+                                        <input type="checkbox" id="musicOnlyFilterToggle" class="switch-input">
                                     </label>
                                 </div>
 
@@ -587,12 +612,12 @@
                         <p>Record crisp digital stereo audio from any browser tab, mic, or USB turntable without installing virtual loopback drivers.</p>
                     </div>
                     <div class="seo-feature-item">
-                        <h3>✂️ Live Auto-Split on Silence</h3>
-                        <p>Automatically separates back-to-back songs on quiet gaps and trims leading and trailing dead air.</p>
+                        <h3>✂️ Live Auto-Split &amp; Ad Filter</h3>
+                        <p>Separates back-to-back songs on silence gaps, trims dead air, and optionally skips short commercials, station IDs, and unrecognized spoken breaks.</p>
                     </div>
                     <div class="seo-feature-item">
-                        <h3>🧬 Song Recognition &amp; ID3 Auto-Tagging</h3>
-                        <p>Runs local Chromaprint WASM acoustic fingerprinting + AcoustID right in your browser (no MusicBrainz Picard install) to identify songs and embed title, artist, album, year, genre, and cover art.</p>
+                        <h3>🧬 Capture Song Names &amp; Artists Automatically</h3>
+                        <p>Runs local Chromaprint WASM song recognition + AcoustID right in your browser (no desktop tagger install) to automatically fill song title, artist, album, year, genre, and cover art.</p>
                     </div>
                     <div class="seo-feature-item">
                         <h3>🏃 Marathon Mode (12h+)</h3>
@@ -676,6 +701,10 @@
                     <details class="seo-faq-item">
                         <summary>Does MP3aud.io automatically recognize songs and add titles, artist names, and album art?</summary>
                         <p>Yes. MP3aud.io includes built-in browser song recognition powered by local WebAssembly Chromaprint fingerprinting and AcoustID/MusicBrainz lookup. Without uploading your audio file or installing desktop tools like MusicBrainz Picard, it identifies songs and embeds title, artist, album, year, genre, and cover art directly into your exported MP3 ID3 tags.</p>
+                    </details>
+                    <details class="seo-faq-item">
+                        <summary>Can MP3aud.io automatically skip commercials, station IDs, or DJ talk breaks while recording a stream?</summary>
+                        <p>Yes. Open <strong>✂️ Settings</strong> and turn on <strong>🛡️ Skip Short Ads &amp; Bumpers (&lt; 45s)</strong> to filter out 15–30 second commercials and station IDs, or enable <strong>🎵 Music-Only Filter (Skip Unrecognized)</strong> to use AcoustID song recognition so back-to-back promos and spoken breaks are skipped automatically while recognized songs save cleanly. You can always restore any skipped clip in one click with <strong>✓ Keep</strong>.</p>
                     </details>
                     <details class="seo-faq-item">
                         <summary>Can I identify and auto-tag existing untagged MP3, WAV, or FLAC files online?</summary>
@@ -772,7 +801,7 @@
     <script src="export-engine.js?v=20261125_07"></script>
     <script src="identify-engine.js?v=20261125_07"></script>
     <script src="audio-engine.js?v=20261125_08"></script>
-    <script src="app.js?v=20261205_01"></script>
+    <script src="app.js?v=20261205_03"></script>
 </body>
 
 </html>

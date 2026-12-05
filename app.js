@@ -96,6 +96,8 @@
         const soundActivatedToggle = document.getElementById('soundActivatedToggle');
         const autoTrimSilenceToggle = document.getElementById('autoTrimSilenceToggle');
         const autoIdentifyToggle = document.getElementById('autoIdentifyToggle');
+        const skipShortAdsToggle = document.getElementById('skipShortAdsToggle');
+        const musicOnlyFilterToggle = document.getElementById('musicOnlyFilterToggle');
         const autoSaveLiveRow = document.getElementById('autoSaveLiveRow');
         const autoSaveLiveTitle = document.getElementById('autoSaveLiveTitle');
         const autoSaveLiveDesc = document.getElementById('autoSaveLiveDesc');
@@ -245,6 +247,8 @@
                     soundActivated: soundActivatedToggle ? soundActivatedToggle.checked : false,
                     autoTrimSilence: autoTrimSilenceToggle ? autoTrimSilenceToggle.checked : true,
                     autoIdentify: autoIdentifyToggle ? autoIdentifyToggle.checked : true,
+                    skipShortAds: skipShortAdsToggle ? skipShortAdsToggle.checked : false,
+                    musicOnlyFilter: musicOnlyFilterToggle ? musicOnlyFilterToggle.checked : false,
                     thresholdDb: thresholdDbSlider ? Number(thresholdDbSlider.value) : -42,
                     minSilenceSec: minSilenceSlider ? Number(minSilenceSlider.value) : 1.5,
                     minTrackSec: minTrackSlider ? Number(minTrackSlider.value) : 10,
@@ -269,6 +273,8 @@
                 if (soundActivatedToggle && typeof p.soundActivated === 'boolean') soundActivatedToggle.checked = p.soundActivated;
                 if (autoTrimSilenceToggle && typeof p.autoTrimSilence === 'boolean') autoTrimSilenceToggle.checked = p.autoTrimSilence;
                 if (autoIdentifyToggle && typeof p.autoIdentify === 'boolean') autoIdentifyToggle.checked = p.autoIdentify;
+                if (skipShortAdsToggle && typeof p.skipShortAds === 'boolean') skipShortAdsToggle.checked = p.skipShortAds;
+                if (musicOnlyFilterToggle && typeof p.musicOnlyFilter === 'boolean') musicOnlyFilterToggle.checked = p.musicOnlyFilter;
                 if (thresholdDbSlider && Number.isFinite(p.thresholdDb)) thresholdDbSlider.value = String(Math.max(-60, Math.min(-20, p.thresholdDb)));
                 if (minSilenceSlider && Number.isFinite(p.minSilenceSec)) minSilenceSlider.value = String(Math.max(0.5, Math.min(5.0, p.minSilenceSec)));
                 if (minTrackSlider && Number.isFinite(p.minTrackSec)) minTrackSlider.value = String(Math.max(3, Math.min(60, p.minTrackSec)));
@@ -323,6 +329,67 @@
                 postExportShareText.innerHTML = `✅ Saved ${countText} locally with zero uploads — bookmark (<kbd>${shortcut}</kbd>) or share MP3aud.io.`;
             }
             postExportShareBar.classList.remove('hidden');
+        }
+
+        // --- Smart Commercial / Short-Clip Filter ---
+        const SHORT_AD_CUTOFF_SEC = 45;
+
+        function isCommercialFilterEnabled() {
+            return Boolean(
+                (skipShortAdsToggle && skipShortAdsToggle.checked) ||
+                (musicOnlyFilterToggle && musicOnlyFilterToggle.checked)
+            );
+        }
+
+        function evaluateCommercialFilterForTrack(track) {
+            if (!track || track.flushed) return Boolean(track && track.skippedAd);
+            if (track.userForcedKeep) {
+                track.skippedAd = false;
+                track.skipReason = '';
+                return false;
+            }
+            if (track.userForcedSkip) {
+                track.skippedAd = true;
+                track.skipReason = track.skipReason || 'manual';
+                return true;
+            }
+            if (track.identified) {
+                track.skippedAd = false;
+                track.skipReason = '';
+                return false;
+            }
+
+            const sr = Math.max(1, engine.sampleRate || 44100);
+            const durSec = Math.max(0, (track.endSample - track.startSample) / sr);
+            const skipShort = Boolean(skipShortAdsToggle && skipShortAdsToggle.checked);
+            const musicOnly = Boolean(musicOnlyFilterToggle && musicOnlyFilterToggle.checked);
+
+            if (skipShort && durSec > 0 && durSec < SHORT_AD_CUTOFF_SEC) {
+                track.skippedAd = true;
+                track.skipReason = 'short';
+                return true;
+            }
+
+            if (musicOnly && !track.identifying) {
+                const settledUnmatched = track.autoTagStatus === 'unmatched' || (track.autoTagAttempted && !track.identified && track.tagSource !== 'id3');
+                if (settledUnmatched) {
+                    track.skippedAd = true;
+                    track.skipReason = 'unrecognized';
+                    return true;
+                }
+            }
+
+            track.skippedAd = false;
+            track.skipReason = '';
+            return false;
+        }
+
+        function evaluateCommercialFilterAll() {
+            let skipped = 0;
+            (engine.tracks || []).forEach(t => {
+                if (evaluateCommercialFilterForTrack(t)) skipped++;
+            });
+            return skipped;
         }
 
         // --- Toast Helper ---
@@ -682,15 +749,31 @@
                 const splitPrefix = track.splitReason === 'max-segment' ? '⏱️ Segment Split' : '✂️ Split';
                 showToast(`${splitPrefix} Track ${track.index + 1} (${formatTimecode(durSec, false)})`, 'success');
                 renderTracksList();
-                const shouldTag = isAutoTagEnabled() && shouldAutoTagTrack(track);
+                const shouldTag = (isAutoTagEnabled() || Boolean(musicOnlyFilterToggle && musicOnlyFilterToggle.checked)) && shouldAutoTagTrack(track);
                 if (shouldTag) {
                     identifyTrackById(track.id, { manual: false, forceOverwrite: false });
                 }
-                if (isLiveAutoSaveAvailable()) {
-                    if (shouldTag || inFlightIdentifyPromises.has(track.id)) {
+                if (shouldTag || inFlightIdentifyPromises.has(track.id)) {
+                    if (isLiveAutoSaveAvailable() || isCommercialFilterEnabled()) {
                         await waitForTrackAutoTag(track.id, 12000);
                     }
-                    const latest = engine.tracks.find(t => t.id === track.id) || track;
+                }
+                const latest = engine.tracks.find(t => t.id === track.id) || track;
+                if (evaluateCommercialFilterForTrack(latest)) {
+                    const reasonLabel = latest.skipReason === 'short'
+                        ? `short clip (${formatTimecode(durSec, false)})`
+                        : `unrecognized clip (${formatTimecode(durSec, false)})`;
+                    trackEvent('ad_clip_skipped', { reason: latest.skipReason || 'short', duration_sec: Math.round(durSec), live: true });
+                    if (isTrackByTrackFlushActive() && !latest.flushed) {
+                        engine.markTrackFlushedAndCompact(latest.id, { filename: '', method: 'skipped-ad', byteSize: 0 });
+                        showToast(`🛡️ Skipped likely ad / ${reasonLabel} • RAM freed`, 'info');
+                    } else {
+                        showToast(`🛡️ Skipped likely ad / ${reasonLabel} — tap Keep in Tracks to restore`, 'info');
+                    }
+                    renderTracksList();
+                    return;
+                }
+                if (isLiveAutoSaveAvailable()) {
                     if (!latest.flushed && !latest.saving) {
                         queueLiveAutoSaveTrack(latest);
                     }
@@ -1059,6 +1142,7 @@
                         }
 
                         engine.updateTrackMeta(trackId, patch);
+                        evaluateCommercialFilterForTrack(liveTrk);
                         applySessionMetaIfEmpty({
                             album: result.album,
                             year: result.year,
@@ -1110,6 +1194,7 @@
                                 patch.coverMime = extra.coverMime || 'image/jpeg';
                             }
                             engine.updateTrackMeta(trackId, patch);
+                            evaluateCommercialFilterForTrack(latestTrk);
                             applySessionMetaIfEmpty({
                                 album: extra.album,
                                 year: extra.year,
@@ -1131,6 +1216,7 @@
                         identifying: false,
                         autoTagStatus: liveTrk.tagSource === 'id3' ? 'tagged' : 'unmatched'
                     });
+                    evaluateCommercialFilterForTrack(liveTrk);
                     renderTracksList();
                     if (manual) {
                         showToast('No automatic tag match found — type Title & Artist directly.', 'info');
@@ -1142,6 +1228,7 @@
                         identifying: false,
                         autoTagStatus: (liveTrk && liveTrk.tagSource === 'id3') ? 'tagged' : 'unmatched'
                     });
+                    if (liveTrk) evaluateCommercialFilterForTrack(liveTrk);
                     renderTracksList();
                     if (manual) {
                         showToast(`Tagging unavailable: ${(err && err.message) || 'Network error'}`, 'info');
@@ -1434,8 +1521,24 @@
             const rawTracks = unflushed.length > 0
                 ? unflushed
                 : [{ id: 'trk_full', index: engine.tracks.length, title: 'Recording 01', artist: '', startSample: 0, endSample: engine.length }];
-            const tracks = rawTracks.filter(t => engine.hasAudibleAudio(t.startSample, t.endSample));
-            const skippedSilentCount = rawTracks.length - tracks.length;
+            const pendingFilterTagIds = isCommercialFilterEnabled()
+                ? rawTracks.filter(t => inFlightIdentifyPromises.has(t.id)).map(t => t.id)
+                : [];
+            if (pendingFilterTagIds.length > 0) {
+                setExportProgress(true, `Checking ${pendingFilterTagIds.length} song${pendingFilterTagIds.length === 1 ? '' : 's'} with AcoustID...`, 2);
+                await Promise.all(pendingFilterTagIds.map(id => waitForTrackAutoTag(id, 12000)));
+            }
+            rawTracks.forEach(t => evaluateCommercialFilterForTrack(t));
+            const nonSkippedTracks = rawTracks.filter(t => !t.skippedAd);
+            const skippedAdCount = rawTracks.length - nonSkippedTracks.length;
+            if (nonSkippedTracks.length === 0 && skippedAdCount > 0) {
+                setExportProgress(false);
+                showToast(`🛡️ All ${skippedAdCount} track${skippedAdCount === 1 ? '' : 's'} were flagged as commercials/short clips. Tap Keep on any track you want to save.`, 'info', 6000);
+                renderTracksList();
+                return;
+            }
+            const tracks = nonSkippedTracks.filter(t => engine.hasAudibleAudio(t.startSample, t.endSample));
+            const skippedSilentCount = nonSkippedTracks.length - tracks.length;
             if (tracks.length === 0) {
                 showToast(NO_SOUND_MP3_MSG, 'warning', 6000);
                 return;
@@ -1497,8 +1600,9 @@
 
                 if (dirHandle) {
                     const presetMeta = getSelectedPreset();
-                    trackEvent('export_completed', { format: presetMeta.fmt, bitrate: presetMeta.kbps, track_count: savedCount, method: 'directory' });
-                    showToast(`💾 Saved all ${savedCount} tracks to your folder!`, 'success');
+                    trackEvent('export_completed', { format: presetMeta.fmt, bitrate: presetMeta.kbps, track_count: savedCount, method: 'directory', skipped_ads: skippedAdCount });
+                    const adNote = skippedAdCount > 0 ? ` (skipped ${skippedAdCount} ad/short clip${skippedAdCount === 1 ? '' : 's'})` : '';
+                    showToast(`💾 Saved ${savedCount} track${savedCount === 1 ? '' : 's'} to your folder${adNote}!`, 'success');
                     showPostExportShareBar(savedCount);
                 } else if (zipFiles.length > 0) {
                     setExportProgress(true, 'Packaging ZIP archive...', 98);
@@ -1506,8 +1610,9 @@
                     const zipName = ExportEngine.sanitizeFilename(albumMetaInput && albumMetaInput.value.trim() ? albumMetaInput.value.trim() : 'MP3audio_Recorded_Tracks') + '.zip';
                     ExportEngine.triggerAnchorDownload(zipBlob, zipName);
                     const presetMeta = getSelectedPreset();
-                    trackEvent('export_completed', { format: presetMeta.fmt, bitrate: presetMeta.kbps, track_count: zipFiles.length, method: 'zip' });
-                    showToast(`📦 Saved ${zipFiles.length} tracks as ${zipName}!`, 'success');
+                    trackEvent('export_completed', { format: presetMeta.fmt, bitrate: presetMeta.kbps, track_count: zipFiles.length, method: 'zip', skipped_ads: skippedAdCount });
+                    const adNote = skippedAdCount > 0 ? ` (skipped ${skippedAdCount} ad/short clip${skippedAdCount === 1 ? '' : 's'})` : '';
+                    showToast(`📦 Saved ${zipFiles.length} tracks as ${zipName}${adNote}!`, 'success');
                     showPostExportShareBar(zipFiles.length);
                 }
             } catch (err) {
@@ -1525,19 +1630,29 @@
             if (!tracksList || !trackCountBadge) return;
             const tracks = engine.tracks || [];
             const flushedCount = engine.getFlushedTrackCount();
+            const skippedUnflushedCount = tracks.filter(t => !t.flushed && t.skippedAd).length;
+            const skippedFlushedCount = tracks.filter(t => t.flushed && t.savedMethod === 'skipped-ad').length;
+            const totalSkippedCount = skippedUnflushedCount + skippedFlushedCount;
             const unflushedCount = tracks.length - flushedCount;
-            trackCountBadge.textContent = flushedCount > 0
-                ? `${tracks.length} Track${tracks.length === 1 ? '' : 's'} (${flushedCount} Flushed)`
+            const exportableCount = Math.max(0, unflushedCount - skippedUnflushedCount);
+            const badgeParts = [];
+            if (flushedCount > 0) badgeParts.push(`${flushedCount - skippedFlushedCount} Flushed`);
+            if (totalSkippedCount > 0) badgeParts.push(`${totalSkippedCount} Skipped`);
+            trackCountBadge.textContent = badgeParts.length > 0
+                ? `${tracks.length} Track${tracks.length === 1 ? '' : 's'} (${badgeParts.join(' • ')})`
                 : `${tracks.length} Track${tracks.length === 1 ? '' : 's'}`;
 
             if (exportAllLabel) {
                 const targetNoun = supportsFolderPicker ? 'Hard Drive' : 'Device';
                 if (tracks.length > 0 && unflushedCount === 0) {
-                    exportAllLabel.textContent = `All ${tracks.length} Saved to Disk ✓`;
-                } else if (unflushedCount > 1) {
-                    exportAllLabel.textContent = flushedCount > 0
-                        ? `Save ${unflushedCount} Remaining to ${targetNoun}`
-                        : `Save All ${unflushedCount} Tracks to ${targetNoun}`;
+                    const savedOnDisk = Math.max(0, tracks.length - skippedFlushedCount);
+                    exportAllLabel.textContent = `All ${savedOnDisk} Saved to Disk ✓`;
+                } else if (exportableCount > 1) {
+                    exportAllLabel.textContent = (flushedCount > 0 || skippedUnflushedCount > 0)
+                        ? `Save ${exportableCount} Track${exportableCount === 1 ? '' : 's'} to ${targetNoun}`
+                        : `Save All ${exportableCount} Tracks to ${targetNoun}`;
+                } else if (exportableCount === 0 && skippedUnflushedCount > 0) {
+                    exportAllLabel.textContent = `All ${skippedUnflushedCount} Flagged as Skipped`;
                 } else {
                     exportAllLabel.textContent = `Save Track to ${targetNoun}`;
                 }
@@ -1638,7 +1753,9 @@
 
                 const row = document.createElement('div');
                 row.className = 'track-row-card';
+                const isSkippedAd = Boolean(trk.skippedAd || trk.savedMethod === 'skipped-ad');
                 if (isFlushed) row.classList.add('is-flushed');
+                if (isSkippedAd) row.classList.add('is-skipped-ad');
                 const isPlayingThisDisk = isFlushed && playingDiskTrackId === trk.id;
                 const isPlayingThisLive = !isFlushed && engine.isPlaying && engine._playbackRange &&
                     engine._playbackRange.start === trk.startSample &&
@@ -1718,12 +1835,30 @@
 
                 const saveTrkBtn = document.createElement('button');
                 saveTrkBtn.type = 'button';
-                saveTrkBtn.className = `row-icon-btn row-save-btn${trk.saved ? ' saved' : ''}`;
-                if (isFlushed) {
+                if (isFlushed && trk.savedMethod === 'skipped-ad') {
+                    saveTrkBtn.className = 'row-icon-btn';
+                    saveTrkBtn.title = 'Automatically skipped by Commercial / Short-Clip Filter';
+                    saveTrkBtn.disabled = true;
+                    saveTrkBtn.textContent = '🔇 Skipped';
+                } else if (isFlushed) {
+                    saveTrkBtn.className = `row-icon-btn row-save-btn${trk.saved ? ' saved' : ''}`;
                     saveTrkBtn.title = trk.savedFilename ? `Flushed to disk: ${trk.savedFilename}` : 'Flushed to disk';
                     saveTrkBtn.disabled = true;
                     saveTrkBtn.textContent = '✓ On Disk';
+                } else if (trk.skippedAd) {
+                    saveTrkBtn.className = 'row-icon-btn row-keep-btn';
+                    saveTrkBtn.title = 'Restore this clip so it is included when saving';
+                    saveTrkBtn.textContent = '✓ Keep';
+                    saveTrkBtn.addEventListener('click', () => {
+                        trk.userForcedKeep = true;
+                        trk.userForcedSkip = false;
+                        trk.skippedAd = false;
+                        trk.skipReason = '';
+                        renderTracksList();
+                        showToast(`Restored "${trk.title}" — will be included when saving.`, 'success');
+                    });
                 } else {
+                    saveTrkBtn.className = `row-icon-btn row-save-btn${trk.saved ? ' saved' : ''}`;
                     saveTrkBtn.title = 'Save this track';
                     saveTrkBtn.disabled = Boolean(trk.saving);
                     saveTrkBtn.textContent = trk.saving ? '⏳...' : (trk.saved ? '✓ Saved' : '💾 Save');
@@ -1763,10 +1898,24 @@
 
                 if (isFlushed) {
                     const flushedPill = document.createElement('span');
-                    flushedPill.className = 'track-tag-pill is-flushed';
-                    flushedPill.textContent = trk.savedMethod === 'download' ? '💾 Downloaded • RAM Freed' : '💾 Flushed to Disk';
-                    flushedPill.title = trk.savedFilename ? `Saved as ${trk.savedFilename} (PCM evicted from browser RAM)` : 'PCM evicted from browser RAM';
+                    if (trk.savedMethod === 'skipped-ad') {
+                        flushedPill.className = 'track-tag-pill is-skipped-ad';
+                        flushedPill.textContent = '🛡️ Ad / Short Clip Skipped • RAM Freed';
+                        flushedPill.title = 'Filtered out automatically — not saved to disk and evicted from browser RAM';
+                    } else {
+                        flushedPill.className = 'track-tag-pill is-flushed';
+                        flushedPill.textContent = trk.savedMethod === 'download' ? '💾 Downloaded • RAM Freed' : '💾 Flushed to Disk';
+                        flushedPill.title = trk.savedFilename ? `Saved as ${trk.savedFilename} (PCM evicted from browser RAM)` : 'PCM evicted from browser RAM';
+                    }
                     metaGroup.appendChild(flushedPill);
+                } else if (trk.skippedAd) {
+                    const skipPill = document.createElement('span');
+                    skipPill.className = 'track-tag-pill is-skipped-ad';
+                    skipPill.textContent = trk.skipReason === 'unrecognized'
+                        ? '🛡️ Skipped • Unrecognized (Ad/Talk)'
+                        : (trk.skipReason === 'manual' ? '🔇 Skipped by You' : `🛡️ Skipped • Short Clip (< ${SHORT_AD_CUTOFF_SEC}s)`);
+                    skipPill.title = 'Excluded from Save All — click Keep to include this clip';
+                    metaGroup.appendChild(skipPill);
                 }
 
                 if (trk.identifying) {
@@ -1791,6 +1940,23 @@
                 subTools.className = 'track-sub-tools';
 
                 if (!isFlushed) {
+                    if (!trk.skippedAd) {
+                        const skipAdBtn = document.createElement('button');
+                        skipAdBtn.type = 'button';
+                        skipAdBtn.className = 'row-icon-btn';
+                        skipAdBtn.title = 'Skip this clip (commercial / bumper) when saving';
+                        skipAdBtn.setAttribute('aria-label', `Skip track ${idx + 1}`);
+                        skipAdBtn.textContent = '🔇';
+                        skipAdBtn.addEventListener('click', () => {
+                            trk.userForcedSkip = true;
+                            trk.userForcedKeep = false;
+                            trk.skippedAd = true;
+                            trk.skipReason = 'manual';
+                            renderTracksList();
+                        });
+                        subTools.appendChild(skipAdBtn);
+                    }
+
                     const idBtn = document.createElement('button');
                     idBtn.type = 'button';
                     idBtn.className = `row-icon-btn row-identify-btn${trk.identified ? ' identified' : ''}`;
@@ -3048,13 +3214,57 @@
             });
         }
 
+        if (skipShortAdsToggle) {
+            skipShortAdsToggle.addEventListener('change', () => {
+                saveStudioPrefs();
+                const skipped = evaluateCommercialFilterAll();
+                renderTracksList();
+                if (skipShortAdsToggle.checked) {
+                    showToast(
+                        skipped > 0
+                            ? `🛡️ Short-clip filter ON — flagged ${skipped} clip${skipped === 1 ? '' : 's'} under ${SHORT_AD_CUTOFF_SEC}s.`
+                            : `🛡️ Short-clip filter ON — unrecognized clips under ${SHORT_AD_CUTOFF_SEC}s will be auto-skipped.`,
+                        'info'
+                    );
+                }
+            });
+        }
+
+        if (musicOnlyFilterToggle) {
+            musicOnlyFilterToggle.addEventListener('change', () => {
+                if (musicOnlyFilterToggle.checked && autoIdentifyToggle && !autoIdentifyToggle.checked) {
+                    autoIdentifyToggle.checked = true;
+                }
+                saveStudioPrefs();
+                if (musicOnlyFilterToggle.checked && engine.tracks.length > 0) {
+                    engine.tracks.forEach(t => {
+                        if (!t.identified && !t.identifying && !t.flushed) t.autoTagAttempted = false;
+                    });
+                    queueAutoTagTracks(engine.tracks);
+                }
+                const skipped = evaluateCommercialFilterAll();
+                renderTracksList();
+                if (musicOnlyFilterToggle.checked) {
+                    showToast(
+                        skipped > 0
+                            ? `🎵 Music-Only Filter ON — flagged ${skipped} unrecognized clip${skipped === 1 ? '' : 's'}.`
+                            : '🎵 Music-Only Filter ON — ads & unrecognized breaks will be auto-skipped.',
+                        'info'
+                    );
+                }
+            });
+        }
+
         const runAutoSplitScan = () => {
             const tracks = engine.scanAndAutoSplit();
-            trackEvent('auto_split_run', { tracks_detected: tracks.length, preset: activeSilencePreset });
-            showToast(`🔍 Detected ${tracks.length} track${tracks.length === 1 ? '' : 's'} by silence gaps`, 'success');
-            if (isAutoTagEnabled()) {
+            const skipped = evaluateCommercialFilterAll();
+            trackEvent('auto_split_run', { tracks_detected: tracks.length, preset: activeSilencePreset, skipped_ads: skipped });
+            const adNote = skipped > 0 ? ` (${skipped} short clip${skipped === 1 ? '' : 's'} auto-skipped)` : '';
+            showToast(`🔍 Detected ${tracks.length} track${tracks.length === 1 ? '' : 's'} by silence gaps${adNote}`, 'success');
+            if (isAutoTagEnabled() || Boolean(musicOnlyFilterToggle && musicOnlyFilterToggle.checked)) {
                 queueAutoTagTracks(engine.tracks);
             }
+            renderTracksList();
         };
         if (scanSplitNowBtn) scanSplitNowBtn.addEventListener('click', runAutoSplitScan);
         if (quickAutoSplitBtn) quickAutoSplitBtn.addEventListener('click', runAutoSplitScan);
@@ -3112,7 +3322,7 @@
             const hasUnsavedInRam = engine.length > 0 && (
                 engine.tracks.length === 0
                     ? true
-                    : engine.getUnflushedTracks().some(t => !t.saved)
+                    : engine.getUnflushedTracks().some(t => !t.saved && !t.skippedAd)
             );
             if (isRecordingActive || hasUnsavedInRam) {
                 e.preventDefault();
