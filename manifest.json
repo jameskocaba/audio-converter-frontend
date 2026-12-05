@@ -1,0 +1,40 @@
+{
+  "name": "MP3aud.io — Browser Audio Recorder & Stereo Wave Studio",
+  "short_name": "MP3aud.io",
+  "description": "100% browser-based stereo audio recorder with live L/R waveform, auto-split on silence, AcoustID auto-tagging, and 12h+ direct-to-folder Marathon mode.",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#070d17",
+  "theme_color": "#070d17",
+  "categories": ["music", "multimedia", "utilities"],
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Try Sample & Auto-Split",
+      "short_name": "Sample Clip",
+      "description": "Load a 2-song stereo demo clip to test live waveform editing and auto-split",
+      "url": "/?mode=sample"
+    },
+    {
+      "name": "Vinyl / Cassette Recorder",
+      "short_name": "Vinyl Preset",
+      "description": "Open studio with Vinyl & Cassette silence-splitting preset",
+      "url": "/?preset=vinyl&mode=mic"
+    }
+  ]
+}

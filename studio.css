@@ -2078,3 +2078,157 @@ body::before {
         max-width: 100%;
     }
 }
+
+/* ==========================================================================
+   BROWSER COMPATIBILITY NOTICE, POST-EXPORT SHARE BAR & ACCESSIBILITY
+   ========================================================================== */
+.browser-compat-banner {
+    margin-top: 10px;
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    background: rgba(2, 132, 199, 0.10);
+    border: 1px solid rgba(2, 132, 199, 0.28);
+    color: var(--text-primary);
+    font-size: 0.78rem;
+    line-height: 1.45;
+}
+
+.post-export-share-bar {
+    margin-top: 10px;
+    padding: 9px 12px;
+    border-radius: var(--radius-md);
+    background: rgba(5, 150, 105, 0.10);
+    border: 1px solid rgba(5, 150, 105, 0.30);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.post-export-share-text {
+    font-size: 0.8rem;
+    color: var(--text-primary);
+    font-weight: 500;
+}
+
+.post-export-share-text kbd {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.8);
+    border: 1px solid var(--border-subtle);
+}
+
+.post-export-share-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* Silence Preset Chips inside Settings Drawer */
+.silence-presets-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    background: rgba(15, 23, 42, 0.04);
+    border: 1px solid var(--border-subtle);
+}
+
+.silence-presets-label {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+    margin-right: 2px;
+}
+
+.preset-chip-btn {
+    appearance: none;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-control);
+    color: var(--text-primary);
+    font-family: var(--font-ui);
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+
+.preset-chip-btn:hover {
+    background: var(--bg-control-hover);
+    border-color: var(--border-strong);
+}
+
+.preset-chip-btn.is-active {
+    background: var(--brand-orange);
+    border-color: var(--brand-orange);
+    color: #ffffff;
+}
+
+/* Below-the-fold Workflow Guides Grid */
+.seo-guides-block {
+    margin-top: 16px;
+}
+
+.seo-guides-block h2 {
+    font-size: 1.05rem;
+    margin-bottom: 10px;
+    color: var(--text-primary);
+}
+
+.seo-guides-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+}
+
+.seo-guide-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 14px;
+    border-radius: var(--radius-md);
+    background: rgba(255, 255, 255, 0.62);
+    border: 1px solid var(--border-subtle);
+    text-decoration: none;
+    color: var(--text-primary);
+    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.seo-guide-card:hover {
+    background: rgba(255, 255, 255, 0.88);
+    border-color: var(--brand-orange);
+    transform: translateY(-1px);
+}
+
+.seo-guide-card strong {
+    font-size: 0.86rem;
+    color: var(--text-primary);
+}
+
+.seo-guide-card span {
+    font-size: 0.77rem;
+    line-height: 1.42;
+    color: var(--text-secondary);
+}
+
+:where(button, a, input, select, summary):focus-visible {
+    outline: 2px solid var(--brand-orange);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

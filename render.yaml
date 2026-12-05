@@ -32,7 +32,25 @@ services:
       - path: /*.js
         name: Cache-Control
         value: public, max-age=86400
+      - path: /sw.js
+        name: Cache-Control
+        value: no-cache, must-revalidate
+      - path: /manifest.json
+        name: Cache-Control
+        value: public, max-age=3600
     routes:
+      - type: redirect
+        source: /record-browser-tab-audio
+        destination: /record-browser-tab-audio.html
+      - type: redirect
+        source: /split-mp3-on-silence
+        destination: /split-mp3-on-silence.html
+      - type: redirect
+        source: /mp3-auto-tagger
+        destination: /mp3-auto-tagger.html
+      - type: redirect
+        source: /record-vinyl-cassette-to-mp3
+        destination: /record-vinyl-cassette-to-mp3.html
       - type: redirect
         source: /ai-audio-enhancer.html
         destination: /

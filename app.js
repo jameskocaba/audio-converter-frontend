@@ -30,13 +30,20 @@
         const micDeviceSelect = document.getElementById('micDeviceSelect');
         const openFileBtn = document.getElementById('openFileBtn');
         const emptyOpenFileBtn = document.getElementById('emptyOpenFileBtn');
+        const trySampleBtn = document.getElementById('trySampleBtn');
+        const installPwaBtn = document.getElementById('installPwaBtn');
         const audioFileInput = document.getElementById('audioFileInput');
         const dragDropOverlay = document.getElementById('dragDropOverlay');
         const pickFolderBtn = document.getElementById('pickFolderBtn');
         const pickFolderLabel = document.getElementById('pickFolderLabel');
         const disconnectSourceBtn = document.getElementById('disconnectSourceBtn');
         const mobileHintBanner = document.getElementById('mobileHintBanner');
+        const browserCompatBanner = document.getElementById('browserCompatBanner');
         const emptyCardDesc = document.getElementById('emptyCardDesc');
+        const postExportShareBar = document.getElementById('postExportShareBar');
+        const postExportShareText = document.getElementById('postExportShareText');
+        const shareStudioBtn = document.getElementById('shareStudioBtn');
+        const dismissShareBarBtn = document.getElementById('dismissShareBarBtn');
 
         // Transport, L/R Recording Meters & Wave Header
         const recordBtn = document.getElementById('recordBtn');
@@ -105,6 +112,8 @@
         const maxSegmentVal = document.getElementById('maxSegmentVal');
         const scanSplitNowBtn = document.getElementById('scanSplitNowBtn');
         const quickAutoSplitBtn = document.getElementById('quickAutoSplitBtn');
+        const silencePresetBtns = Array.from(document.querySelectorAll('[data-silence-preset]'));
+        const settingsDrawerEl = document.querySelector('.studio-drawer-inline-settings');
 
         // Track Queue & Metadata & Export
         const trackCountBadge = document.getElementById('trackCountBadge');
@@ -128,9 +137,19 @@
         // --- App State ---
         const LIVE_SCROLL_SECONDS = 12;
         const TRACKS_WINDOW_STEP = 50;
+        const PREFS_STORAGE_KEY = 'mp3audio_studio_prefs_v1';
+        const DEFAULT_PAGE_TITLE = document.title;
+        const faviconEl = document.querySelector('link[rel="icon"]');
+        const DEFAULT_FAVICON_HREF = faviconEl ? faviconEl.getAttribute('href') : 'favicon.png';
+        const REC_FAVICON_URI = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0f172a"/><circle cx="32" cy="32" r="18" fill="#dc2626"/><circle cx="32" cy="32" r="24" fill="none" stroke="#f87171" stroke-width="4" opacity="0.65"/></svg>');
+        const ARMED_FAVICON_URI = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0f172a"/><circle cx="32" cy="32" r="18" fill="#d97706"/></svg>');
         const NO_SOUND_MP3_MSG = 'An MP3 was not generated because no sound was detected.';
         let dirHandle = null;
         let visibleFlushedLimit = TRACKS_WINDOW_STEP;
+        let lastTitleSyncSec = -1;
+        let lastTitleState = '';
+        let activeSilencePreset = 'music';
+        let isRestoringPrefs = false;
         let coverArtBytes = null;
         let coverArtMime = 'image/jpeg';
         let userEditedCoverArt = false;
@@ -201,7 +220,109 @@
                 if (autoSaveLiveToggle) autoSaveLiveToggle.checked = false;
                 if (autoSaveLiveTitle) autoSaveLiveTitle.textContent = 'Auto-Download Live Tracks';
                 if (autoSaveLiveDesc) autoSaveLiveDesc.textContent = 'Downloads each finished track automatically and frees RAM (0 browser storage).';
+                if (browserCompatBanner) browserCompatBanner.classList.remove('hidden');
             }
+        } else if (!isMobileUa && !supportsDisplayCapture && browserCompatBanner) {
+            browserCompatBanner.classList.remove('hidden');
+        }
+
+        // --- Privacy-Safe GA4 Funnel Helper ---
+        function trackEvent(eventName, params = {}) {
+            try {
+                if (typeof window.gtag === 'function') {
+                    window.gtag('event', eventName, params);
+                }
+            } catch (_) { }
+        }
+
+        // --- Preferences Persistence (localStorage) ---
+        function saveStudioPrefs() {
+            if (isRestoringPrefs) return;
+            try {
+                const payload = {
+                    exportPreset: exportPresetSelect ? exportPresetSelect.value : 'mp3:192',
+                    liveAutoSplit: liveAutoSplitToggle ? liveAutoSplitToggle.checked : true,
+                    soundActivated: soundActivatedToggle ? soundActivatedToggle.checked : false,
+                    autoTrimSilence: autoTrimSilenceToggle ? autoTrimSilenceToggle.checked : true,
+                    autoIdentify: autoIdentifyToggle ? autoIdentifyToggle.checked : true,
+                    thresholdDb: thresholdDbSlider ? Number(thresholdDbSlider.value) : -42,
+                    minSilenceSec: minSilenceSlider ? Number(minSilenceSlider.value) : 1.5,
+                    minTrackSec: minTrackSlider ? Number(minTrackSlider.value) : 10,
+                    maxSegmentMin: maxSegmentSlider ? Number(maxSegmentSlider.value) : 15,
+                    activeSilencePreset
+                };
+                window.localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(payload));
+            } catch (_) { }
+        }
+
+        function restoreStudioPrefs() {
+            isRestoringPrefs = true;
+            try {
+                const raw = window.localStorage.getItem(PREFS_STORAGE_KEY);
+                if (!raw) return;
+                const p = JSON.parse(raw);
+                if (!p || typeof p !== 'object') return;
+                if (exportPresetSelect && typeof p.exportPreset === 'string' && Array.from(exportPresetSelect.options).some(o => o.value === p.exportPreset)) {
+                    exportPresetSelect.value = p.exportPreset;
+                }
+                if (liveAutoSplitToggle && typeof p.liveAutoSplit === 'boolean') liveAutoSplitToggle.checked = p.liveAutoSplit;
+                if (soundActivatedToggle && typeof p.soundActivated === 'boolean') soundActivatedToggle.checked = p.soundActivated;
+                if (autoTrimSilenceToggle && typeof p.autoTrimSilence === 'boolean') autoTrimSilenceToggle.checked = p.autoTrimSilence;
+                if (autoIdentifyToggle && typeof p.autoIdentify === 'boolean') autoIdentifyToggle.checked = p.autoIdentify;
+                if (thresholdDbSlider && Number.isFinite(p.thresholdDb)) thresholdDbSlider.value = String(Math.max(-60, Math.min(-20, p.thresholdDb)));
+                if (minSilenceSlider && Number.isFinite(p.minSilenceSec)) minSilenceSlider.value = String(Math.max(0.5, Math.min(5.0, p.minSilenceSec)));
+                if (minTrackSlider && Number.isFinite(p.minTrackSec)) minTrackSlider.value = String(Math.max(3, Math.min(60, p.minTrackSec)));
+                if (maxSegmentSlider && Number.isFinite(p.maxSegmentMin)) maxSegmentSlider.value = String(Math.max(5, Math.min(60, p.maxSegmentMin)));
+                if (typeof p.activeSilencePreset === 'string') activeSilencePreset = p.activeSilencePreset;
+            } catch (_) {
+            } finally {
+                isRestoringPrefs = false;
+            }
+        }
+
+        // --- Live Browser Tab Title & Favicon Indicator ---
+        function syncTabIndicator(force = false) {
+            const state = engine.recordState;
+            const totalSec = Math.floor(engine.getTotalDurationSeconds());
+            if (!force && state === lastTitleState && (state !== 'recording' || totalSec === lastTitleSyncSec)) {
+                return;
+            }
+            lastTitleState = state;
+            lastTitleSyncSec = totalSec;
+
+            if (state === 'recording') {
+                const trkCount = (engine.tracks || []).length;
+                const trkPart = trkCount > 0 ? ` • ${trkCount} trk${trkCount === 1 ? '' : 's'}` : '';
+                document.title = `🔴 REC ${formatTimecode(totalSec, false)}${trkPart} — MP3aud.io`;
+                if (faviconEl && faviconEl.getAttribute('href') !== REC_FAVICON_URI) {
+                    faviconEl.setAttribute('href', REC_FAVICON_URI);
+                }
+            } else if (state === 'armed') {
+                document.title = '⚡ ARMED — Waiting for audio | MP3aud.io';
+                if (faviconEl && faviconEl.getAttribute('href') !== ARMED_FAVICON_URI) {
+                    faviconEl.setAttribute('href', ARMED_FAVICON_URI);
+                }
+            } else if (state === 'paused') {
+                document.title = `⏸ PAUSED ${formatTimecode(totalSec, false)} — MP3aud.io`;
+                if (faviconEl && faviconEl.getAttribute('href') !== ARMED_FAVICON_URI) {
+                    faviconEl.setAttribute('href', ARMED_FAVICON_URI);
+                }
+            } else {
+                if (document.title !== DEFAULT_PAGE_TITLE) document.title = DEFAULT_PAGE_TITLE;
+                if (faviconEl && faviconEl.getAttribute('href') !== DEFAULT_FAVICON_HREF) {
+                    faviconEl.setAttribute('href', DEFAULT_FAVICON_HREF);
+                }
+            }
+        }
+
+        function showPostExportShareBar(savedTrackCount) {
+            if (!postExportShareBar) return;
+            if (postExportShareText) {
+                const countText = savedTrackCount > 1 ? `${savedTrackCount} tracks` : 'your audio';
+                const shortcut = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent || '') ? '⌘D' : 'Ctrl+D';
+                postExportShareText.innerHTML = `✅ Saved ${countText} locally with zero uploads — bookmark (<kbd>${shortcut}</kbd>) or share MP3aud.io.`;
+            }
+            postExportShareBar.classList.remove('hidden');
         }
 
         // --- Toast Helper ---
@@ -521,6 +642,7 @@
                 }
                 clampViewport();
                 syncPanScrollbar();
+                syncTabIndicator(true);
                 updateUiState();
                 if (wasActiveRec && state === 'idle' && !noSoundDetected && engine.length > 0 && isAutoTagEnabled()) {
                     queueAutoTagTracks(engine.getUnflushedTracks());
@@ -543,6 +665,7 @@
                 }
                 clampViewport();
                 syncPanScrollbar();
+                syncTabIndicator(true);
                 updateUiState();
                 renderTracksList();
             },
@@ -581,6 +704,7 @@
                 }
                 clampViewport();
                 syncPanScrollbar();
+                syncTabIndicator(true);
                 updateUiState();
             },
             onBufferChanged: ({ length }) => {
@@ -594,6 +718,7 @@
                 }
                 clampViewport();
                 syncPanScrollbar();
+                syncTabIndicator(true);
                 updateUiState();
             },
             onSelectionChanged: () => {
@@ -711,6 +836,7 @@
 
             syncSettingsToEngine();
             updateUiState();
+            trackEvent('marathon_enabled', { has_folder: Boolean(dirHandle) });
 
             if (engine.recordState === 'recording' || engine.recordState === 'armed' || engine.recordState === 'paused') {
                 engine.getUnflushedTracks().forEach(t => {
@@ -740,14 +866,18 @@
                 await engine.connectDisplayAudio();
                 userHasZoomed = false;
                 engine.startRecording(false);
+                trackEvent('record_started', { source: 'tab', marathon: isTrackByTrackFlushActive() });
                 showToast('Recording live! Play music in your shared tab.', 'success');
             } catch (err) {
                 if (err && err.name === 'NotAllowedError') {
+                    trackEvent('record_permission_denied', { source: 'tab', reason: 'cancelled' });
                     showToast('Screen/tab audio permission was cancelled.', 'info');
                 } else if (err && err.code === 'NO_AUDIO_TRACK') {
+                    trackEvent('record_permission_denied', { source: 'tab', reason: 'no_audio_track' });
                     showToast(err.message, 'error');
                     openModal('howToRecordModal');
                 } else {
+                    trackEvent('record_permission_denied', { source: 'tab', reason: 'error' });
                     showToast((err && err.message) || 'Could not start tab/system audio capture.', 'error');
                 }
             }
@@ -783,7 +913,9 @@
                 await refreshMicDevices();
                 userHasZoomed = false;
                 engine.startRecording(false);
+                trackEvent('record_started', { source: 'mic', marathon: isTrackByTrackFlushActive() });
             } catch (err) {
+                trackEvent('record_permission_denied', { source: 'mic', reason: (err && err.name) || 'error' });
                 showToast((err && err.message) || 'Could not access microphone / audio input.', 'error');
             }
         }
@@ -938,6 +1070,7 @@
                         renderTracksList();
                         const dispArtist = (patch.artist || liveTrk.artist || '').trim();
                         const dispTitle = (patch.title || liveTrk.title || '').trim();
+                        trackEvent('auto_tag_matched', { source: 'acoustid', has_cover: Boolean(result.coverBytes) });
                         showToast(`🏷️ Auto-tagged: ${dispArtist ? dispArtist + ' — ' : ''}${dispTitle}`, 'success');
                         return true;
                     }
@@ -988,6 +1121,7 @@
                             renderTracksList();
                             const dispArtist = (patch.artist || latestTrk.artist || '').trim();
                             const dispTitle = (patch.title || latestTrk.title || '').trim();
+                            trackEvent('auto_tag_matched', { source: 'itunes', has_cover: Boolean(extra.coverBytes) });
                             showToast(`🏷️ Tagged: ${dispArtist ? dispArtist + ' — ' : ''}${dispTitle}`, 'success');
                             return true;
                         }
@@ -1047,6 +1181,7 @@
                 syncPanScrollbar();
                 renderTracksList();
                 updateUiState();
+                trackEvent('file_opened', { duration_sec: Math.round(info.length / Math.max(1, info.sampleRate)) });
                 showToast(`Loaded "${file.name}" (${formatTimecode(info.length / info.sampleRate, false)})`, 'success');
             } catch (err) {
                 showToast(`Could not decode audio file: ${(err && err.message) || 'Unsupported format'}`, 'error');
@@ -1173,6 +1308,8 @@
                         });
                         renderTracksList();
                         const freedMsg = res.freedBytes > 0 ? ` • ${formatBytesCompact(res.freedBytes)} RAM freed` : '';
+                        const presetMeta = getSelectedPreset();
+                        trackEvent('export_completed', { format: presetMeta.fmt, bitrate: presetMeta.kbps, track_count: 1, method: 'auto_live' });
                         showToast(`💾 Flushed "${savedName}"${freedMsg}`, 'success');
                     } else {
                         liveTrk.saving = false;
@@ -1180,6 +1317,8 @@
                         liveTrk.savedFilename = savedName;
                         liveTrk.savedMethod = method;
                         renderTracksList();
+                        const presetMeta = getSelectedPreset();
+                        trackEvent('export_completed', { format: presetMeta.fmt, bitrate: presetMeta.kbps, track_count: 1, method: 'auto_live' });
                         showToast(`💾 Auto-saved "${savedName}"`, 'success');
                     }
                 } catch (err) {
@@ -1233,7 +1372,10 @@
                 latestTrack.saving = false;
                 if (res.method !== 'cancelled') {
                     latestTrack.saved = true;
+                    const presetMeta = getSelectedPreset();
+                    trackEvent('export_completed', { format: presetMeta.fmt, bitrate: presetMeta.kbps, track_count: 1, method: res.method || 'single' });
                     showToast(`💾 ${res.method === 'share' ? 'Shared' : 'Saved'} ${res.filename}`, 'success');
+                    showPostExportShareBar(1);
                 }
             } catch (err) {
                 latestTrack.saving = false;
@@ -1264,7 +1406,10 @@
                 const filename = `${baseTitle}.${ext}`;
                 const res = await ExportEngine.saveBlobWithPickerOrDownload(blob, filename, ext, dirHandle);
                 if (res.method !== 'cancelled') {
+                    const presetMeta = getSelectedPreset();
+                    trackEvent('export_completed', { format: presetMeta.fmt, bitrate: presetMeta.kbps, track_count: 1, method: 'selection' });
                     showToast(`💾 Saved ${res.filename}`, 'success');
+                    showPostExportShareBar(1);
                 }
             } catch (err) {
                 showToast(`Export failed: ${(err && err.message) || err}`, 'error');
@@ -1351,13 +1496,19 @@
                 }
 
                 if (dirHandle) {
+                    const presetMeta = getSelectedPreset();
+                    trackEvent('export_completed', { format: presetMeta.fmt, bitrate: presetMeta.kbps, track_count: savedCount, method: 'directory' });
                     showToast(`💾 Saved all ${savedCount} tracks to your folder!`, 'success');
+                    showPostExportShareBar(savedCount);
                 } else if (zipFiles.length > 0) {
                     setExportProgress(true, 'Packaging ZIP archive...', 98);
                     const zipBlob = ExportEngine.buildZipBlob(zipFiles);
                     const zipName = ExportEngine.sanitizeFilename(albumMetaInput && albumMetaInput.value.trim() ? albumMetaInput.value.trim() : 'MP3audio_Recorded_Tracks') + '.zip';
                     ExportEngine.triggerAnchorDownload(zipBlob, zipName);
+                    const presetMeta = getSelectedPreset();
+                    trackEvent('export_completed', { format: presetMeta.fmt, bitrate: presetMeta.kbps, track_count: zipFiles.length, method: 'zip' });
                     showToast(`📦 Saved ${zipFiles.length} tracks as ${zipName}!`, 'success');
+                    showPostExportShareBar(zipFiles.length);
                 }
             } catch (err) {
                 showToast(`Export error: ${(err && err.message) || err}`, 'error');
@@ -2243,6 +2394,7 @@
             if (lcdTimecode) {
                 if (engine.recordState === 'recording') {
                     lcdTimecode.textContent = formatTimecode(engine.getTotalDurationSeconds());
+                    syncTabIndicator(false);
                 } else if (engine.isPlaying) {
                     lcdTimecode.textContent = formatTimecode((engine.bufferOffsetSamples + engine.getPlaybackPositionSample()) / engine.sampleRate);
                 } else {
@@ -2491,6 +2643,194 @@
             syncPanScrollbar();
         }
 
+        // --- Silence Presets & Instant 2-Track Stereo Sample Generator ---
+        const SILENCE_PRESETS = {
+            music: {
+                label: 'Music Stream',
+                thresholdDb: -42,
+                minSilenceSec: 1.5,
+                minTrackSec: 10,
+                maxSegmentMin: 15,
+                liveAutoSplit: true,
+                autoTrimSilence: true
+            },
+            vinyl: {
+                label: 'Vinyl / Tape',
+                thresholdDb: -34,
+                minSilenceSec: 2.0,
+                minTrackSec: 15,
+                maxSegmentMin: 25,
+                liveAutoSplit: true,
+                autoTrimSilence: true
+            },
+            podcast: {
+                label: 'Podcast',
+                thresholdDb: -38,
+                minSilenceSec: 0.9,
+                minTrackSec: 5,
+                maxSegmentMin: 30,
+                liveAutoSplit: true,
+                autoTrimSilence: true
+            },
+            dj: {
+                label: 'Gapless DJ',
+                thresholdDb: -50,
+                minSilenceSec: 3.5,
+                minTrackSec: 30,
+                maxSegmentMin: 15,
+                liveAutoSplit: true,
+                autoTrimSilence: false
+            }
+        };
+
+        function syncPresetButtonsUi() {
+            silencePresetBtns.forEach(btn => {
+                btn.classList.toggle('is-active', btn.dataset.silencePreset === activeSilencePreset);
+            });
+        }
+
+        function applySilencePreset(presetKey, { silent = false } = {}) {
+            const preset = SILENCE_PRESETS[presetKey];
+            if (!preset) return;
+            activeSilencePreset = presetKey;
+            if (thresholdDbSlider) thresholdDbSlider.value = String(preset.thresholdDb);
+            if (minSilenceSlider) minSilenceSlider.value = String(preset.minSilenceSec);
+            if (minTrackSlider) minTrackSlider.value = String(preset.minTrackSec);
+            if (maxSegmentSlider) maxSegmentSlider.value = String(preset.maxSegmentMin);
+            if (liveAutoSplitToggle) liveAutoSplitToggle.checked = preset.liveAutoSplit;
+            if (autoTrimSilenceToggle) autoTrimSilenceToggle.checked = preset.autoTrimSilence;
+            syncPresetButtonsUi();
+            syncSettingsToEngine();
+            if (!silent) {
+                trackEvent('preset_selected', { preset: presetKey });
+                showToast(`🎛️ Applied "${preset.label}" preset (${preset.thresholdDb} dB / ${preset.minSilenceSec.toFixed(1)} s gap)`, 'info');
+            }
+        }
+
+        function loadDemoSampleClip() {
+            try {
+                lastRecordingNoSound = false;
+                const sr = 44100;
+                const leadSilence = Math.round(sr * 0.35);
+                const seg1Len = Math.round(sr * 11.2);
+                const midSilence = Math.round(sr * 2.2);
+                const seg2Len = Math.round(sr * 11.2);
+                const tailSilence = Math.round(sr * 0.35);
+                const totalLen = leadSilence + seg1Len + midSilence + seg2Len + tailSilence;
+
+                const leftI16 = new Int16Array(totalLen);
+                const rightI16 = new Int16Array(totalLen);
+
+                const renderChordSegment = (offset, length, chords, tempoHz, bright) => {
+                    const segDur = length / sr;
+                    const chordDur = segDur / chords.length;
+                    const twoPi = Math.PI * 2;
+                    for (let i = 0; i < length; i++) {
+                        const t = i / sr;
+                        const cIdx = Math.min(chords.length - 1, Math.floor(t / chordDur));
+                        const localT = t - cIdx * chordDur;
+                        const freqs = chords[cIdx];
+
+                        // Smooth musical envelope per chord + overall fade in/out
+                        const chordEnv = Math.min(1, localT / 0.08) * (0.62 + 0.38 * Math.exp(-localT * 1.15));
+                        const edgeIn = Math.min(1, t / 0.25);
+                        const edgeOut = Math.min(1, (segDur - t) / 0.35);
+                        const pulse = 0.78 + 0.22 * Math.sin(twoPi * tempoHz * t);
+                        const env = chordEnv * edgeIn * edgeOut * pulse;
+
+                        let l = 0;
+                        let r = 0;
+                        for (let k = 0; k < freqs.length; k++) {
+                            const f = freqs[k];
+                            const phL = twoPi * f * t;
+                            const phR = twoPi * (f * 1.003) * t;
+                            const waveL = Math.sin(phL) + (bright ? 0.28 * Math.sin(phL * 2) : 0.14 * Math.sin(phL * 2));
+                            const waveR = Math.sin(phR) + (bright ? 0.28 * Math.sin(phR * 2) : 0.14 * Math.sin(phR * 2));
+                            const pan = (k % 2 === 0) ? 0.65 : 0.35;
+                            l += waveL * pan;
+                            r += waveR * (1 - pan);
+                        }
+                        const norm = (env * 0.26) / freqs.length;
+                        const sL = Math.max(-1, Math.min(1, l * norm));
+                        const sR = Math.max(-1, Math.min(1, r * norm));
+                        leftI16[offset + i] = Math.round(sL * 32767);
+                        rightI16[offset + i] = Math.round(sR * 32767);
+                    }
+                };
+
+                // Song 1: Warm stereo Cmaj7 -> Am7 -> Fmaj7 -> G6 pad
+                renderChordSegment(leadSilence, seg1Len, [
+                    [261.63, 329.63, 392.00, 493.88],
+                    [220.00, 261.63, 329.63, 392.00],
+                    [174.61, 220.00, 261.63, 329.63],
+                    [196.00, 246.94, 293.66, 392.00]
+                ], 1.5, false);
+
+                // Song 2: Brighter stereo Dm9 -> G13 -> Cmaj9 -> Em7 groove
+                renderChordSegment(leadSilence + seg1Len + midSilence, seg2Len, [
+                    [293.66, 349.23, 440.00, 523.25],
+                    [196.00, 246.94, 329.63, 440.00],
+                    [261.63, 329.63, 392.00, 587.33],
+                    [164.81, 246.94, 329.63, 493.88]
+                ], 2.25, true);
+
+                engine.loadSyntheticBuffer(leftI16, rightI16, sr, {
+                    title: 'Demo Mix (2 Songs — Click Auto-Split!)',
+                    artist: 'MP3aud.io Sample',
+                    album: 'Studio Demo',
+                    genre: 'Electronic',
+                    year: String(new Date().getFullYear()),
+                    tagSource: 'id3',
+                    hasId3Title: true,
+                    hasId3Artist: true,
+                    identified: true,
+                    autoTagStatus: 'tagged',
+                    sourceReason: 'demo'
+                });
+
+                userHasZoomed = false;
+                clampViewport();
+                syncPanScrollbar();
+                renderTracksList();
+                updateUiState();
+                trackEvent('sample_clip_loaded');
+                showToast('✨ Loaded 2-song stereo demo! Press ▶ Play or click 🔍 Auto-Split to split both tracks.', 'success', 6000);
+            } catch (err) {
+                showToast(`Could not load sample clip: ${(err && err.message) || err}`, 'error');
+            }
+        }
+
+        // --- PWA Service Worker Registration & Install Prompt ---
+        let deferredInstallPrompt = null;
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js').catch(() => { });
+            });
+        }
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            if (installPwaBtn) installPwaBtn.classList.remove('hidden');
+            trackEvent('pwa_install_prompted');
+        });
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            if (installPwaBtn) installPwaBtn.classList.add('hidden');
+            trackEvent('pwa_installed');
+            showToast('📲 MP3aud.io installed! Launch anytime from your desktop or home screen.', 'success');
+        });
+        if (installPwaBtn) {
+            installPwaBtn.addEventListener('click', async () => {
+                if (!deferredInstallPrompt) return;
+                try {
+                    deferredInstallPrompt.prompt();
+                    await deferredInstallPrompt.userChoice;
+                } catch (_) { }
+                deferredInstallPrompt = null;
+                installPwaBtn.classList.add('hidden');
+            });
+        }
+
         // --- Wire Controls ---
         if (captureTabBtn) captureTabBtn.addEventListener('click', handleCaptureTabClick);
         if (emptyCaptureTabBtn) emptyCaptureTabBtn.addEventListener('click', handleCaptureTabClick);
@@ -2506,6 +2846,7 @@
         const triggerFileOpen = () => { if (audioFileInput) audioFileInput.click(); };
         if (openFileBtn) openFileBtn.addEventListener('click', triggerFileOpen);
         if (emptyOpenFileBtn) emptyOpenFileBtn.addEventListener('click', triggerFileOpen);
+        if (trySampleBtn) trySampleBtn.addEventListener('click', loadDemoSampleClip);
         if (audioFileInput) {
             audioFileInput.addEventListener('change', (e) => {
                 const file = e.target.files && e.target.files[0];
@@ -2653,12 +2994,30 @@
                 minSilenceSec,
                 minTrackSec
             });
+            saveStudioPrefs();
         };
 
+        restoreStudioPrefs();
+        if (exportPresetSelect) {
+            exportPresetSelect.addEventListener('change', saveStudioPrefs);
+        }
+
         [liveAutoSplitToggle, soundActivatedToggle, autoTrimSilenceToggle, autoSaveLiveToggle, flushOnSaveToggle, thresholdDbSlider, minSilenceSlider, minTrackSlider, maxSegmentSlider].forEach(el => {
-            if (el) el.addEventListener('input', syncSettingsToEngine);
-            if (el) el.addEventListener('change', syncSettingsToEngine);
+            if (el) {
+                el.addEventListener('input', () => {
+                    if (el === thresholdDbSlider || el === minSilenceSlider || el === minTrackSlider || el === maxSegmentSlider) {
+                        activeSilencePreset = 'custom';
+                        syncPresetButtonsUi();
+                    }
+                    syncSettingsToEngine();
+                });
+                el.addEventListener('change', syncSettingsToEngine);
+            }
         });
+        silencePresetBtns.forEach(btn => {
+            btn.addEventListener('click', () => applySilencePreset(btn.dataset.silencePreset));
+        });
+        syncPresetButtonsUi();
         if (flushOnSaveToggle) {
             flushOnSaveToggle.addEventListener('change', () => {
                 if (flushOnSaveToggle.checked && supportsFolderPicker && !dirHandle) {
@@ -2679,6 +3038,7 @@
 
         if (autoIdentifyToggle) {
             autoIdentifyToggle.addEventListener('change', () => {
+                saveStudioPrefs();
                 if (autoIdentifyToggle.checked && engine.tracks.length > 0) {
                     engine.tracks.forEach(t => {
                         if (!t.identified && !t.identifying) t.autoTagAttempted = false;
@@ -2690,6 +3050,7 @@
 
         const runAutoSplitScan = () => {
             const tracks = engine.scanAndAutoSplit();
+            trackEvent('auto_split_run', { tracks_detected: tracks.length, preset: activeSilencePreset });
             showToast(`🔍 Detected ${tracks.length} track${tracks.length === 1 ? '' : 's'} by silence gaps`, 'success');
             if (isAutoTagEnabled()) {
                 queueAutoTagTracks(engine.tracks);
@@ -2717,6 +3078,47 @@
 
         if (exportSelectionBtn) exportSelectionBtn.addEventListener('click', exportSelectionToDisk);
         if (exportAllBtn) exportAllBtn.addEventListener('click', exportAllTracksToHardDrive);
+
+        // Post-export Share / Copy Link Bar
+        if (shareStudioBtn) {
+            shareStudioBtn.addEventListener('click', async () => {
+                const shareUrl = 'https://mp3aud.io/';
+                const shareData = {
+                    title: 'MP3aud.io — Free Browser Audio Recorder & Stereo Wave Studio',
+                    text: 'Record streaming audio, auto-split songs on silence, auto-tag via AcoustID, and save MP3/WAV right in your browser with zero uploads.',
+                    url: shareUrl
+                };
+                try {
+                    if (navigator.share && isMobileUa) {
+                        await navigator.share(shareData);
+                        trackEvent('share_link_copied', { method: 'native_share' });
+                    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+                        await navigator.clipboard.writeText(shareUrl);
+                        trackEvent('share_link_copied', { method: 'clipboard' });
+                        showToast('🔗 Copied https://mp3aud.io/ to clipboard!', 'success');
+                    } else {
+                        showToast('Share link: https://mp3aud.io/', 'info');
+                    }
+                } catch (_) { }
+            });
+        }
+        if (dismissShareBarBtn && postExportShareBar) {
+            dismissShareBarBtn.addEventListener('click', () => postExportShareBar.classList.add('hidden'));
+        }
+
+        // Prevent accidental tab close / refresh while recording or holding unsaved audio in RAM
+        window.addEventListener('beforeunload', (e) => {
+            const isRecordingActive = engine.recordState === 'recording' || engine.recordState === 'armed' || engine.recordState === 'paused';
+            const hasUnsavedInRam = engine.length > 0 && (
+                engine.tracks.length === 0
+                    ? true
+                    : engine.getUnflushedTracks().some(t => !t.saved)
+            );
+            if (isRecordingActive || hasUnsavedInRam) {
+                e.preventDefault();
+                e.returnValue = '';
+            }
+        });
 
         // Keyboard Shortcuts
         document.addEventListener('keydown', (e) => {
@@ -2812,6 +3214,33 @@
             engine,
             getViewport: () => ({ viewStartSample, viewSpanSamples, userHasZoomed })
         };
+
+        // Apply URL Deep-Link Query Parameters (from SEO landing pages & PWA shortcuts)
+        try {
+            const params = new URLSearchParams(window.location.search || '');
+            const presetParam = (params.get('preset') || '').toLowerCase();
+            const modeParam = (params.get('mode') || '').toLowerCase();
+            if (presetParam && SILENCE_PRESETS[presetParam]) {
+                applySilencePreset(presetParam, { silent: true });
+                showToast(`🎛️ Loaded "${SILENCE_PRESETS[presetParam].label}" settings preset.`, 'info', 4500);
+            }
+            if (modeParam === 'sample') {
+                setTimeout(() => loadDemoSampleClip(), 120);
+            } else if (modeParam === 'split') {
+                if (settingsDrawerEl) settingsDrawerEl.open = true;
+                showToast('✂️ Drop or open an audio file below, then click Auto-Split.', 'info', 5000);
+            } else if (modeParam === 'mic') {
+                showToast('🎙️ Click Use Mic (or select your USB turntable/interface in Tags & Levels) to begin.', 'info', 5500);
+            } else if (modeParam === 'marathon') {
+                showToast('🏃 Click Marathon (12h+) to pick a local Save Folder for direct-to-disk recording.', 'info', 5500);
+            } else if (modeParam === 'tag') {
+                if (autoIdentifyToggle) {
+                    autoIdentifyToggle.checked = true;
+                    saveStudioPrefs();
+                }
+                showToast('🏷️ Drop or open any MP3/WAV/FLAC file to auto-tag Title, Artist, Album & Cover Art.', 'info', 5500);
+            }
+        } catch (_) { }
 
         refreshMicDevices();
         renderTracksList();

@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+
+    <title>Free Online MP3 Auto-Tagger &amp; Album Art Finder (AcoustID) | MP3aud.io</title>
+    <meta name="description"
+        content="Automatically identify untagged MP3, WAV, and FLAC songs in your browser using local Chromaprint WASM fingerprinting and AcoustID. Embed title, artist, album, year, genre, and cover art into ID3 tags with zero audio uploads.">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://mp3aud.io/mp3-auto-tagger.html">
+
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://mp3aud.io/mp3-auto-tagger.html">
+    <meta property="og:site_name" content="MP3aud.io">
+    <meta property="og:title" content="Free Online MP3 Auto-Tagger &amp; Album Art Finder (AcoustID) | MP3aud.io">
+    <meta property="og:description"
+        content="Identify mystery tracks and embed ID3v2 tags + album cover art right in your browser using local Chromaprint audio fingerprinting. Zero file uploads.">
+    <meta property="og:image" content="https://mp3aud.io/og-image.png">
+
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Free Online MP3 Auto-Tagger &amp; Album Art Finder | MP3aud.io">
+    <meta name="twitter:description"
+        content="Auto-tag MP3 files locally in your browser via Chromaprint WASM + AcoustID. Add title, artist, album, genre, year &amp; cover art with zero uploads.">
+    <meta name="twitter:image" content="https://mp3aud.io/og-image.png">
+
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="apple-touch-icon" href="favicon.png">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#070d17">
+
+    <link rel="preconnect" href="https://www.googletagmanager.com">
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-VGVP90K1M4"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('js', new Date());
+        gtag('config', 'G-VGVP90K1M4');
+    </script>
+
+    <link rel="stylesheet" href="studio.css?v=20261205_01">
+    <link rel="stylesheet" href="landing.css?v=20261205_01">
+
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "MP3aud.io Studio", "item": "https://mp3aud.io/" },
+        { "@type": "ListItem", "position": 2, "name": "MP3 Auto-Tagger", "item": "https://mp3aud.io/mp3-auto-tagger.html" }
+      ]
+    }
+    </script>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "How does MP3aud.io identify songs without uploading my audio file?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "MP3aud.io runs WebAssembly Chromaprint locally inside your browser to compute a tiny mathematical audio fingerprint, then queries AcoustID and MusicBrainz metadata with that fingerprint only — your actual audio file never leaves your device."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Which ID3 tags and metadata fields are embedded into exported MP3s?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "MP3aud.io writes standard ID3v2.3 tags including Song Title, Artist, Album, Track Number, Release Year, Genre, and high-resolution embedded Album Cover Art compatible with Apple Music, Spotify local files, car stereos, and DJ software."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I edit tags or upload my own custom cover art before saving?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Every track row lets you edit Title and Artist inline, and the Tags & Levels drawer lets you set Album, Default Artist, Genre, Year, and upload any custom cover artwork image."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does Auto-Tagging work automatically while recording live streams or vinyl?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Whenever Live Auto-Split finishes a song during recording, MP3aud.io fingerprints it automatically in the background and embeds the matched title, artist, album, and cover art before saving the MP3."
+          }
+        }
+      ]
+    }
+    </script>
+</head>
+
+<body>
+    <div class="studio-page">
+        <header class="studio-topbar">
+            <a href="/" class="brand-group">
+                <img src="logo.webp" alt="MP3aud.io" class="brand-logo" width="36" height="36" onerror="this.style.display='none'">
+                <div class="brand-titles">
+                    <span class="brand-name">MP3aud<span class="accent">.io</span></span>
+                    <span class="brand-tag"><span class="local-badge-dot"></span> Browser Audio Recorder</span>
+                </div>
+            </a>
+            <div class="topbar-actions">
+                <a href="/?mode=tag" class="studio-btn studio-btn-orange studio-btn-compact" style="text-decoration:none;">
+                    <span>🏷️</span>
+                    <span>Open Auto-Tagger</span>
+                </a>
+            </div>
+        </header>
+
+        <main class="landing-container">
+            <nav class="landing-breadcrumb" aria-label="Breadcrumb">
+                <a href="/">MP3aud.io Studio</a>
+                <span aria-hidden="true">/</span>
+                <span>MP3 Auto-Tagger</span>
+            </nav>
+
+            <section class="studio-card landing-hero">
+                <span class="landing-eyebrow">🏷️ Local Chromaprint WASM + AcoustID</span>
+                <h1>Auto-Tag MP3 Songs &amp; Embed Album Art Online — With Zero Uploads</h1>
+                <p class="landing-lead">
+                    Tired of music folders full of <code>Track 01.mp3</code> and missing album covers? MP3aud.io runs
+                    Chromaprint audio fingerprinting locally in WebAssembly to match songs against AcoustID &amp; MusicBrainz,
+                    filling in Title, Artist, Album, Year, Genre, and Cover Art directly inside your browser.
+                </p>
+                <div class="landing-cta-row">
+                    <a href="/?mode=tag" class="landing-cta-link landing-cta-primary">🏷️ Launch MP3 Auto-Tagger</a>
+                    <a href="/?mode=split&preset=music" class="landing-cta-link landing-cta-secondary">✂️ Split &amp; Auto-Tag an Album</a>
+                </div>
+                <div class="landing-trust-pills">
+                    <span class="landing-trust-pill">🧬 Local Chromaprint WASM Fingerprint</span>
+                    <span class="landing-trust-pill">🎨 Automatic Cover Art Embedding</span>
+                    <span class="landing-trust-pill">✏️ Inline Manual Tag Editing</span>
+                    <span class="landing-trust-pill">🔒 Audio Never Leaves Your Device</span>
+                </div>
+            </section>
+
+            <section class="studio-card landing-section">
+                <h2>How Browser-Based Audio Fingerprinting Works</h2>
+                <ol class="landing-steps">
+                    <li class="landing-step-card">
+                        <h3>Open or Record Any Track</h3>
+                        <p>Drop an untagged MP3, WAV, or FLAC file into the studio — or record live from a browser tab, turntable, or cassette deck.</p>
+                    </li>
+                    <li class="landing-step-card">
+                        <h3>Local WASM Fingerprint</h3>
+                        <p>MP3aud.io reads existing ID3 tags first, then generates a lightweight Chromaprint acoustic fingerprint right inside your browser.</p>
+                    </li>
+                    <li class="landing-step-card">
+                        <h3>Match Metadata &amp; Cover Art</h3>
+                        <p>Title, Artist, Album, Year, Genre, and album artwork are populated automatically (and you can tweak any field or swap artwork inline).</p>
+                    </li>
+                    <li class="landing-step-card">
+                        <h3>Export Clean ID3v2 MP3s</h3>
+                        <p>Save 128–320 kbps MP3s with embedded ID3v2 tags and artwork ready for phones, car stereos, Plex, Rekordbox, and iTunes.</p>
+                    </li>
+                </ol>
+            </section>
+
+            <section class="studio-card landing-section">
+                <h2>Frequently Asked Questions</h2>
+                <details class="seo-faq-item">
+                    <summary>How does MP3aud.io identify songs without uploading my audio file?</summary>
+                    <p>WebAssembly Chromaprint runs locally on your CPU to compute a compact acoustic fingerprint string. Only that fingerprint hash is sent to AcoustID/MusicBrainz — your actual audio stays strictly on your computer.</p>
+                </details>
+                <details class="seo-faq-item">
+                    <summary>Which ID3 tags and metadata fields are embedded into exported MP3s?</summary>
+                    <p>Every exported MP3 includes standard ID3v2.3 tags for Song Title, Artist, Album, Track Number (<code>1/12</code>), Release Year, Genre, and embedded JPEG/PNG Album Cover Art.</p>
+                </details>
+                <details class="seo-faq-item">
+                    <summary>Can I edit tags or upload my own custom cover art before saving?</summary>
+                    <p>Yes. Click any track's Title or Artist field to edit inline, and open the <strong>🏷️ Tags &amp; Levels</strong> drawer to customize Album, Genre, Year, Default Artist, or choose your own cover image.</p>
+                </details>
+                <details class="seo-faq-item">
+                    <summary>Does Auto-Tagging work automatically while recording live streams or vinyl?</summary>
+                    <p>Yes. With <strong>Auto-Tag Songs on Track Creation</strong> enabled (on by default), every song split during a live recording is fingerprinted and tagged automatically before being saved to your folder.</p>
+                </details>
+            </section>
+
+            <section class="studio-card landing-section">
+                <h2>Explore More MP3aud.io Workflows</h2>
+                <div class="related-guides-grid">
+                    <a href="/record-browser-tab-audio.html" class="related-guide-link">
+                        <strong>🖥️ Record Browser Tab Audio</strong>
+                        <span>Capture streaming music tabs directly to tagged MP3s with zero installs.</span>
+                    </a>
+                    <a href="/split-mp3-on-silence.html" class="related-guide-link">
+                        <strong>✂️ Split MP3 &amp; WAV on Silence</strong>
+                        <span>Automatically split full-album mixes into separate songs on quiet gaps.</span>
+                    </a>
+                    <a href="/record-vinyl-cassette-to-mp3.html" class="related-guide-link">
+                        <strong>📀 Digitize Vinyl &amp; Cassette to MP3</strong>
+                        <span>Archive analog records and tapes with auto-splitting and AcoustID tagging.</span>
+                    </a>
+                </div>
+            </section>
+        </main>
+
+        <footer class="studio-footer">
+            <span>100% Browser-Based &bull; Zero Uploads</span>
+            <div class="footer-links">
+                <a href="/" class="ghost-link-btn" style="text-decoration:none;">Studio Home</a>
+                <span>&middot;</span>
+                <a href="/record-browser-tab-audio.html" class="ghost-link-btn" style="text-decoration:none;">Tab Recorder</a>
+                <span>&middot;</span>
+                <a href="/split-mp3-on-silence.html" class="ghost-link-btn" style="text-decoration:none;">Silence Splitter</a>
+                <span>&middot;</span>
+                <a href="/record-vinyl-cassette-to-mp3.html" class="ghost-link-btn" style="text-decoration:none;">Vinyl &amp; Tape</a>
+            </div>
+        </footer>
+    </div>
+</body>
+
+</html>

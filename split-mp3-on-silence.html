@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+
+    <title>Split MP3 on Silence Online Free (Auto Track Splitter) | MP3aud.io</title>
+    <meta name="description"
+        content="Automatically split long MP3, WAV, FLAC, or M4A audio files into separate songs on silence gaps right in your browser. Adjust dB threshold, trim dead air, auto-tag ID3 metadata, and export with zero uploads.">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://mp3aud.io/split-mp3-on-silence.html">
+
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://mp3aud.io/split-mp3-on-silence.html">
+    <meta property="og:site_name" content="MP3aud.io">
+    <meta property="og:title" content="Split MP3 on Silence Online Free (Auto Track Splitter) | MP3aud.io">
+    <meta property="og:description"
+        content="Drop any long MP3, WAV, or FLAC file to detect silence gaps automatically, fine-tune split boundaries on a stereo waveform, auto-tag songs, and save all tracks locally.">
+    <meta property="og:image" content="https://mp3aud.io/og-image.png">
+
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Split MP3 on Silence Online Free | MP3aud.io">
+    <meta name="twitter:description"
+        content="100% client-side audio silence splitter. Split full-album MP3s, podcasts, and mixes into individual tagged tracks with zero server uploads.">
+    <meta name="twitter:image" content="https://mp3aud.io/og-image.png">
+
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="apple-touch-icon" href="favicon.png">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#070d17">
+
+    <link rel="preconnect" href="https://www.googletagmanager.com">
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-VGVP90K1M4"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('js', new Date());
+        gtag('config', 'G-VGVP90K1M4');
+    </script>
+
+    <link rel="stylesheet" href="studio.css?v=20261205_01">
+    <link rel="stylesheet" href="landing.css?v=20261205_01">
+
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "MP3aud.io Studio", "item": "https://mp3aud.io/" },
+        { "@type": "ListItem", "position": 2, "name": "Split MP3 on Silence", "item": "https://mp3aud.io/split-mp3-on-silence.html" }
+      ]
+    }
+    </script>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Which audio formats can I split on silence in MP3aud.io?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "You can drag and drop MP3, WAV, FLAC, M4A, AAC, OGG, OPUS, and WebM files directly into MP3aud.io. Decoding and splitting happen locally in your browser with zero file uploads."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I manually adjust where a track splits after Auto-Split runs?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Drag any split boundary line directly on the stereo waveform, press M to add a manual split at the playhead cursor, or double-click any track region to preview, trim, fade, or normalize it."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What if my recording has background hiss so silence isn't completely silent?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Raise the Silence Threshold slider in Settings (or click the Vinyl / Tape preset at -34 dB) so quiet room noise or analog hiss between tracks is treated as a valid split gap."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How are multiple split tracks exported?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "You can save all split tracks directly into a chosen folder on your hard drive (Chrome/Edge) or download them together as a single neatly named ZIP archive of MP3 or lossless WAV files."
+          }
+        }
+      ]
+    }
+    </script>
+</head>
+
+<body>
+    <div class="studio-page">
+        <header class="studio-topbar">
+            <a href="/" class="brand-group">
+                <img src="logo.webp" alt="MP3aud.io" class="brand-logo" width="36" height="36" onerror="this.style.display='none'">
+                <div class="brand-titles">
+                    <span class="brand-name">MP3aud<span class="accent">.io</span></span>
+                    <span class="brand-tag"><span class="local-badge-dot"></span> Browser Audio Recorder</span>
+                </div>
+            </a>
+            <div class="topbar-actions">
+                <a href="/?mode=split&preset=music" class="studio-btn studio-btn-orange studio-btn-compact" style="text-decoration:none;">
+                    <span>✂️</span>
+                    <span>Open Splitter</span>
+                </a>
+            </div>
+        </header>
+
+        <main class="landing-container">
+            <nav class="landing-breadcrumb" aria-label="Breadcrumb">
+                <a href="/">MP3aud.io Studio</a>
+                <span aria-hidden="true">/</span>
+                <span>Split MP3 on Silence</span>
+            </nav>
+
+            <section class="studio-card landing-hero">
+                <span class="landing-eyebrow">✂️ Automatic Silence Detection</span>
+                <h1>Auto-Split Long MP3, WAV &amp; FLAC Files Into Separate Songs</h1>
+                <p class="landing-lead">
+                    Have a single 60-minute album recording, concert bootleg, cassette rip, or podcast file? Drop it onto
+                    MP3aud.io to detect quiet silence gaps automatically, drag split markers right on the stereo waveform,
+                    auto-tag each song with title and cover art, and export clean MP3s or WAVs — 100% locally in your browser.
+                </p>
+                <div class="landing-cta-row">
+                    <a href="/?mode=split&preset=music" class="landing-cta-link landing-cta-primary">✂️ Open Audio &amp; Auto-Split</a>
+                    <a href="/?mode=sample" class="landing-cta-link landing-cta-secondary">✨ Try Instant 2-Song Demo</a>
+                </div>
+                <div class="landing-trust-pills">
+                    <span class="landing-trust-pill">⚡ Instant Local Decoding (No Upload Wait)</span>
+                    <span class="landing-trust-pill">🎚️ Adjustable dB Threshold &amp; Gap Length</span>
+                    <span class="landing-trust-pill">🧹 Auto-Trim Leading/Trailing Dead Air</span>
+                    <span class="landing-trust-pill">📦 Export to Folder or Single ZIP</span>
+                </div>
+            </section>
+
+            <section class="studio-card landing-section">
+                <h2>How to Split an Audio File on Silence</h2>
+                <ol class="landing-steps">
+                    <li class="landing-step-card">
+                        <h3>Drop Your Audio File</h3>
+                        <p>Drag any MP3, WAV, FLAC, M4A, or OGG file onto the studio (or click <strong>Open Audio</strong>). Large files load directly from your disk with zero upload time.</p>
+                    </li>
+                    <li class="landing-step-card">
+                        <h3>Pick a Silence Preset</h3>
+                        <p>Open <strong>✂️ Settings</strong> and pick <em>Music Stream</em>, <em>Vinyl / Tape</em>, or <em>Podcast</em> — or fine-tune the dB threshold and minimum gap duration.</p>
+                    </li>
+                    <li class="landing-step-card">
+                        <h3>Click Auto-Split &amp; Fine-Tune</h3>
+                        <p>Click <strong>🔍 Auto-Split</strong>. Drag split lines on the stereo waveform if needed, apply fade-in/fade-out or normalize volume, and let AcoustID fill song tags.</p>
+                    </li>
+                    <li class="landing-step-card">
+                        <h3>Save All Tracks at Once</h3>
+                        <p>Click <strong>💾 Save All Tracks</strong> to write individual numbered MP3/WAV files straight to your folder or download them in a single ZIP archive.</p>
+                    </li>
+                </ol>
+            </section>
+
+            <section class="studio-card landing-section">
+                <h2>Silence Detection Cheat Sheet</h2>
+                <div class="landing-table-wrap">
+                    <table class="landing-table">
+                        <thead>
+                            <tr>
+                                <th>Audio Type</th>
+                                <th>Recommended Threshold</th>
+                                <th>Min Gap</th>
+                                <th>Min Track Length</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Clean Digital Albums / Streams</td>
+                                <td>-42 dB</td>
+                                <td>1.5 s</td>
+                                <td>10 s</td>
+                            </tr>
+                            <tr>
+                                <td>Vinyl Records &amp; Cassette Tapes</td>
+                                <td>-34 dB</td>
+                                <td>2.0 s</td>
+                                <td>15 s</td>
+                            </tr>
+                            <tr>
+                                <td>Audiobooks, Lectures &amp; Podcasts</td>
+                                <td>-38 dB</td>
+                                <td>0.9 s</td>
+                                <td>5 s</td>
+                            </tr>
+                            <tr>
+                                <td>Quiet Classical / Acoustic Tracks</td>
+                                <td>-50 dB</td>
+                                <td>2.5 s</td>
+                                <td>20 s</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="studio-card landing-section">
+                <h2>Frequently Asked Questions</h2>
+                <details class="seo-faq-item">
+                    <summary>Which audio formats can I split on silence in MP3aud.io?</summary>
+                    <p>You can load MP3, WAV, FLAC, M4A, AAC, OGG, OPUS, and WebM files locally. Nothing is ever uploaded to a remote server, so even large 100 MB+ lossless WAV or FLAC rips open fast.</p>
+                </details>
+                <details class="seo-faq-item">
+                    <summary>Can I manually adjust where a track splits after Auto-Split runs?</summary>
+                    <p>Yes. Drag any vertical track boundary directly on the stereo waveform, press <kbd>M</kbd> to drop a manual split marker at the cursor, or double-click a track region to select and trim it.</p>
+                </details>
+                <details class="seo-faq-item">
+                    <summary>What if my recording has background hiss so silence isn't completely silent?</summary>
+                    <p>Raise the <strong>Silence Threshold</strong> slider in Settings (or tap the <strong>📀 Vinyl / Tape</strong> preset at <code>-34 dB</code>) so gentle tape hiss or vinyl crackle between tracks still triggers a clean split.</p>
+                </details>
+                <details class="seo-faq-item">
+                    <summary>How are multiple split tracks exported?</summary>
+                    <p>In Chrome or Edge desktop, pick a <strong>Save Folder</strong> to write every numbered MP3 or WAV directly to disk. In any other browser, MP3aud.io packages all split tracks into a single clean <code>.zip</code> download.</p>
+                </details>
+            </section>
+
+            <section class="studio-card landing-section">
+                <h2>Explore More MP3aud.io Workflows</h2>
+                <div class="related-guides-grid">
+                    <a href="/record-browser-tab-audio.html" class="related-guide-link">
+                        <strong>🖥️ Record Browser Tab Audio</strong>
+                        <span>Capture streaming music from Chrome or Edge directly to MP3 with zero installs.</span>
+                    </a>
+                    <a href="/mp3-auto-tagger.html" class="related-guide-link">
+                        <strong>🏷️ Free Online MP3 Auto-Tagger</strong>
+                        <span>Automatically identify songs and embed ID3 tags &amp; cover art via AcoustID.</span>
+                    </a>
+                    <a href="/record-vinyl-cassette-to-mp3.html" class="related-guide-link">
+                        <strong>📀 Digitize Vinyl &amp; Cassette to MP3</strong>
+                        <span>Record turntables and tape decks in your browser with automatic song splitting.</span>
+                    </a>
+                </div>
+            </section>
+        </main>
+
+        <footer class="studio-footer">
+            <span>100% Browser-Based &bull; Zero Uploads</span>
+            <div class="footer-links">
+                <a href="/" class="ghost-link-btn" style="text-decoration:none;">Studio Home</a>
+                <span>&middot;</span>
+                <a href="/record-browser-tab-audio.html" class="ghost-link-btn" style="text-decoration:none;">Tab Recorder</a>
+                <span>&middot;</span>
+                <a href="/mp3-auto-tagger.html" class="ghost-link-btn" style="text-decoration:none;">MP3 Auto-Tagger</a>
+                <span>&middot;</span>
+                <a href="/record-vinyl-cassette-to-mp3.html" class="ghost-link-btn" style="text-decoration:none;">Vinyl &amp; Tape</a>
+            </div>
+        </footer>
+    </div>
+</body>
+
+</html>
