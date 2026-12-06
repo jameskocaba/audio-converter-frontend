@@ -3467,7 +3467,10 @@
             });
         }
 
-        if (inputGainSlider) inputGainSlider.addEventListener('input', () => engine.setInputGain(inputGainSlider.value));
+        if (inputGainSlider) {
+            engine.setInputGain(inputGainSlider.value);
+            inputGainSlider.addEventListener('input', () => engine.setInputGain(inputGainSlider.value));
+        }
         if (playbackVolSlider) playbackVolSlider.addEventListener('input', () => engine.setPlaybackVolume(playbackVolSlider.value));
         if (monitorToggle) monitorToggle.addEventListener('change', () => engine.setMonitorEnabled(monitorToggle.checked));
 

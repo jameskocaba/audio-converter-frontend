@@ -97,7 +97,7 @@
             this._playbackRange = null;
 
             // Gain / Monitor state
-            this.inputGain = 1.0;
+            this.inputGain = 0.8;
             this.playbackVolume = 1.0;
             this.monitorEnabled = false;
 
