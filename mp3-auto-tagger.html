@@ -26,8 +26,9 @@
         content="Recognize songs and auto-tag MP3 files locally in your browser via Chromaprint WASM + AcoustID. Add title, artist, album, genre, year &amp; cover art with zero uploads.">
     <meta name="twitter:image" content="https://mp3aud.io/og-image.png">
 
-    <link rel="icon" type="image/png" href="favicon.png">
-    <link rel="apple-touch-icon" href="favicon.png">
+    <link rel="icon" type="image/svg+xml" href="logo.svg?v=20261206_05">
+    <link rel="alternate icon" type="image/png" href="favicon.png?v=20261206_05">
+    <link rel="apple-touch-icon" href="favicon.png?v=20261206_05">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#070d17">
 
@@ -40,7 +41,7 @@
         gtag('config', 'G-VGVP90K1M4');
     </script>
 
-    <link rel="stylesheet" href="studio.css?v=20261205_01">
+    <link rel="stylesheet" href="studio.css?v=20261206_04">
     <link rel="stylesheet" href="landing.css?v=20261205_01">
 
     <script type="application/ld+json">
@@ -98,18 +99,22 @@
 <body>
     <div class="studio-page">
         <header class="studio-topbar">
-            <a href="/" class="brand-group">
-                <img src="logo.webp" alt="MP3aud.io" class="brand-logo" width="36" height="36" onerror="this.style.display='none'">
-                <div class="brand-titles">
-                    <span class="brand-name">MP3aud<span class="accent">.io</span></span>
-                    <span class="brand-tag"><span class="local-badge-dot"></span> Browser Audio Recorder</span>
-                </div>
-            </a>
-            <div class="topbar-actions">
-                <a href="/?mode=tag" class="studio-btn studio-btn-orange studio-btn-compact" style="text-decoration:none;">
-                    <span>🏷️</span>
-                    <span>Open Auto-Tagger</span>
+            <div class="studio-topbar-card">
+                <a href="/" class="brand-group">
+                    <span class="brand-logo-frame">
+                        <img src="logo.svg?v=20261206_05" alt="MP3aud.io" class="brand-logo" width="36" height="36" onerror="this.style.display='none'">
+                    </span>
+                    <div class="brand-titles">
+                        <span class="brand-name">MP3aud<span class="accent">.io</span></span>
+                        <span class="brand-tag"><span class="local-badge-dot"></span> Browser Audio Recorder</span>
+                    </div>
                 </a>
+                <div class="topbar-actions">
+                    <a href="/?mode=tag" class="studio-btn studio-btn-orange studio-btn-compact" style="text-decoration:none;">
+                        <span>🏷️</span>
+                        <span>Open Auto-Tagger</span>
+                    </a>
+                </div>
             </div>
         </header>
 

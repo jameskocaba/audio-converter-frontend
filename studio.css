@@ -87,55 +87,58 @@ body::before {
 
 .studio-topbar {
     width: 100%;
-    max-width: 780px;
-    margin: 0 auto;
-    padding: 10px 16px 2px;
+    max-width: none;
+    margin: 0;
+    padding: 0;
     position: sticky;
     top: 0;
     z-index: 40;
-    pointer-events: none;
 }
 
 .studio-topbar-card {
-    pointer-events: auto;
+    width: 100%;
     position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 9px 14px;
-    border-radius: 16px;
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.78) 0%, rgba(240, 249, 255, 0.66) 100%);
+    padding: 10px 20px;
+    border-radius: 0;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.80) 0%, rgba(240, 249, 255, 0.68) 100%);
     backdrop-filter: blur(16px) saturate(165%);
     -webkit-backdrop-filter: blur(16px) saturate(165%);
-    border: 1px solid rgba(186, 230, 253, 0.78);
+    border-bottom: 1px solid rgba(186, 230, 253, 0.85);
     box-shadow:
-        0 10px 28px rgba(2, 6, 23, 0.42),
-        0 0 24px rgba(56, 189, 248, 0.34),
-        0 0 48px rgba(14, 165, 233, 0.16),
-        inset 0 1px 0 rgba(255, 255, 255, 0.88),
-        inset 0 0 0 1px rgba(255, 255, 255, 0.36);
+        0 8px 28px rgba(2, 6, 23, 0.42),
+        0 4px 26px rgba(56, 189, 248, 0.36),
+        0 8px 52px rgba(14, 165, 233, 0.18),
+        inset 0 1px 0 rgba(255, 255, 255, 0.90),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.42);
     transition: box-shadow 0.22s ease, border-color 0.22s ease;
 }
 
 .studio-topbar-card::after {
     content: "";
     position: absolute;
-    left: 18px;
-    right: 18px;
+    left: 0;
+    right: 0;
     bottom: -1px;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.85), rgba(45, 212, 191, 0.75), transparent);
+    height: 1.5px;
+    background: linear-gradient(90deg, rgba(56, 189, 248, 0.35), rgba(56, 189, 248, 0.95), rgba(45, 212, 191, 0.90), rgba(56, 189, 248, 0.35));
     pointer-events: none;
 }
 
 body:has(#recordBtn.is-recording) .studio-topbar-card {
-    border-color: rgba(252, 165, 165, 0.78);
+    border-bottom-color: rgba(252, 165, 165, 0.85);
     box-shadow:
-        0 10px 28px rgba(2, 6, 23, 0.44),
-        0 0 26px rgba(239, 68, 68, 0.32),
-        0 0 48px rgba(56, 189, 248, 0.16),
-        inset 0 1px 0 rgba(255, 255, 255, 0.88);
+        0 8px 28px rgba(2, 6, 23, 0.46),
+        0 4px 28px rgba(239, 68, 68, 0.36),
+        0 8px 52px rgba(56, 189, 248, 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.90);
+}
+
+body:has(#recordBtn.is-recording) .studio-topbar-card::after {
+    background: linear-gradient(90deg, rgba(248, 113, 113, 0.35), rgba(248, 113, 113, 0.95), rgba(56, 189, 248, 0.70), rgba(248, 113, 113, 0.35));
 }
 
 .brand-group {
@@ -2095,11 +2098,10 @@ body:has(#recordBtn.is-recording) .studio-topbar-card {
 
 @media (max-width: 680px) {
     .studio-topbar {
-        padding: 8px 10px 0;
+        padding: 0;
     }
     .studio-topbar-card {
-        padding: 8px 11px;
-        border-radius: 14px;
+        padding: 8px 12px;
         gap: 8px;
     }
     .folder-pill-btn,

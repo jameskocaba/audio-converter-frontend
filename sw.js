@@ -1,8 +1,9 @@
-const CACHE_NAME = 'mp3audio-studio-v20261206_02';
+const CACHE_NAME = 'mp3audio-studio-v20261206_05';
 const STATIC_ASSETS = [
     '/',
     '/index.html',
     '/manifest.json',
+    '/logo.svg',
     '/favicon.png',
     '/logo.webp',
     '/images/luke_studio_right_cyan.webp'
