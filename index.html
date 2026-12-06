@@ -52,7 +52,7 @@
         gtag('config', 'G-VGVP90K1M4');
     </script>
 
-    <link rel="stylesheet" href="studio.css?v=20261206_01">
+    <link rel="stylesheet" href="studio.css?v=20261206_03">
 
     <script type="application/ld+json">
     {
@@ -178,29 +178,33 @@
     </div>
 
     <div class="studio-page">
-        <!-- 1. CLEAN HEADER -->
+        <!-- 1. CLEAN FRAMED GLASS HEADER -->
         <header class="studio-topbar">
-            <a href="/" id="brandHomeLink" class="brand-group">
-                <img src="logo.webp" alt="MP3aud.io" class="brand-logo" width="36" height="36" onerror="this.style.display='none'">
-                <div class="brand-titles">
-                    <span class="brand-name">MP3aud<span class="accent">.io</span></span>
-                    <span class="brand-tag"><span class="local-badge-dot"></span> Browser Audio Recorder</span>
-                </div>
-            </a>
+            <div class="studio-topbar-card">
+                <a href="/" id="brandHomeLink" class="brand-group">
+                    <span class="brand-logo-frame">
+                        <img src="logo.webp" alt="MP3aud.io" class="brand-logo" width="36" height="36" onerror="this.style.display='none'">
+                    </span>
+                    <div class="brand-titles">
+                        <span class="brand-name">MP3aud<span class="accent">.io</span></span>
+                        <span class="brand-tag"><span class="local-badge-dot"></span> Browser Audio Recorder</span>
+                    </div>
+                </a>
 
-            <div class="topbar-actions">
-                <button type="button" id="installPwaBtn" class="studio-btn studio-btn-compact hidden" title="Install MP3aud.io as a standalone desktop or mobile app">
-                    <span>📲</span>
-                    <span>Install App</span>
-                </button>
-                <button type="button" id="pickFolderBtn" class="folder-pill-btn" title="Choose a destination folder on your hard drive">
-                    <span>📁</span>
-                    <span id="pickFolderLabel">Save Folder</span>
-                </button>
-                <button type="button" class="studio-btn studio-btn-compact" onclick="openModal('howToRecordModal')">
-                    <span>❓</span>
-                    <span>Guide</span>
-                </button>
+                <div class="topbar-actions">
+                    <button type="button" id="installPwaBtn" class="topbar-pill-btn hidden" title="Install MP3aud.io as a standalone desktop or mobile app">
+                        <span>📲</span>
+                        <span>Install</span>
+                    </button>
+                    <button type="button" id="pickFolderBtn" class="folder-pill-btn" title="Choose a destination folder on your hard drive">
+                        <span>📁</span>
+                        <span id="pickFolderLabel">Save Folder</span>
+                    </button>
+                    <button type="button" class="topbar-pill-btn" onclick="openModal('howToRecordModal')">
+                        <span>❓</span>
+                        <span>Guide</span>
+                    </button>
+                </div>
             </div>
         </header>
 
