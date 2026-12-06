@@ -1430,6 +1430,7 @@
                     }
                     return false;
                 } catch (err) {
+                    console.warn(`[MP3aud.io] Auto-tag failed for ${trackId}:`, err);
                     const liveTrk = (engine.tracks || []).find(t => t.id === trackId);
                     engine.updateTrackMeta(trackId, {
                         identifying: false,
@@ -2189,6 +2190,12 @@
                     tagPill.className = 'track-tag-pill is-skipped-ad';
                     tagPill.textContent = '⚠️ Tagging retry needed';
                     tagPill.title = 'AcoustID lookup timed out or was rate-limited — tap 🪄 or Auto-Tag All to retry';
+                    metaGroup.appendChild(tagPill);
+                } else if (trk.autoTagStatus === 'unmatched' && !trk.identified) {
+                    const tagPill = document.createElement('span');
+                    tagPill.className = 'track-tag-pill';
+                    tagPill.textContent = '🔍 No match';
+                    tagPill.title = 'AcoustID requires full songs recorded from 0:00 (partial clips or intros may not match) — type Title & Artist or tap 🪄 to retry';
                     metaGroup.appendChild(tagPill);
                 } else {
                     const tagBits = [trk.album, trk.genre, trk.year].filter(Boolean);

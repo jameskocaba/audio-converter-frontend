@@ -471,7 +471,9 @@ self.onmessage = function (ev) {
                                     lastErr = new Error(msg);
                                     continue;
                                 }
-                                throw new Error(msg);
+                                const fatalErr = new Error(msg);
+                                fatalErr.noRetry = true;
+                                throw fatalErr;
                             }
                             return data;
                         }
@@ -479,6 +481,7 @@ self.onmessage = function (ev) {
                     lastErr = new Error(`AcoustID unexpected HTTP ${resp.status}`);
                 } catch (err) {
                     lastErr = err;
+                    if (err && err.noRetry) break;
                     // TypeError from fetch usually indicates CORS/network block -> eligible for JSONP fallback
                     if (err && err.name === 'TypeError') {
                         sawNetworkCorsErr = true;
@@ -632,8 +635,17 @@ self.onmessage = function (ev) {
                 const it = normMatchStr(item.trackName);
                 const ia = normMatchStr(item.artistName);
                 let rank = 0;
-                if (nt && (it === nt || it.includes(nt) || nt.includes(it))) rank += 2;
-                if (na && (ia === na || ia.includes(na) || na.includes(ia))) rank += 2;
+                if (nt) {
+                    if (it === nt) rank += 5;
+                    else if (it.includes(nt) || nt.includes(it)) rank += 2;
+                }
+                if (na) {
+                    if (ia === na) rank += 5;
+                    else if (ia.includes(na) || na.includes(ia)) rank += 2;
+                }
+                if (/\b(remix|karaoke|tribute|instrumental|live|sped up|slowed)\b/i.test(item.trackName || '') && !/\b(remix|karaoke|tribute|instrumental|live)\b/i.test(t)) {
+                    rank -= 2;
+                }
                 if (item.artworkUrl100) rank += 1;
                 if (rank > bestRank) {
                     bestRank = rank;
