@@ -52,7 +52,7 @@
         gtag('config', 'G-VGVP90K1M4');
     </script>
 
-    <link rel="stylesheet" href="studio.css?v=20261205_03">
+    <link rel="stylesheet" href="studio.css?v=20261206_01">
 
     <script type="application/ld+json">
     {
@@ -180,7 +180,7 @@
     <div class="studio-page">
         <!-- 1. CLEAN HEADER -->
         <header class="studio-topbar">
-            <a href="/" class="brand-group">
+            <a href="/" id="brandHomeLink" class="brand-group">
                 <img src="logo.webp" alt="MP3aud.io" class="brand-logo" width="36" height="36" onerror="this.style.display='none'">
                 <div class="brand-titles">
                     <span class="brand-name">MP3aud<span class="accent">.io</span></span>
@@ -462,7 +462,7 @@
                 </div>
 
                 <p id="mobileHintBanner" class="mobile-hint-banner hidden">
-                    📱 <strong>Mobile Ready:</strong> Tap <strong>Tap to Record</strong> for live mic/external audio or <strong>Open Audio</strong> to load a song/mix and save MP3s.
+                    📱 <strong>Mobile Ready:</strong> Tap <strong>Record</strong> for live mic/external audio or <strong>Open Audio</strong> to load a song/mix and save MP3s.
                 </p>
                 <p id="browserCompatBanner" class="browser-compat-banner hidden" role="status">
                     💡 <strong>Browser Tip:</strong> Mic recording &amp; local audio splitting work right here. For 1-click browser tab audio capture and direct-to-folder Marathon saving, use <strong>Chrome</strong> or <strong>Edge</strong> on desktop.
@@ -477,10 +477,24 @@
                         <span id="waveTrackTitle" class="wave-track-title">Live Stereo Wave — Ready to Record</span>
                     </div>
                     <div class="wave-header-meta">
-                        <button type="button" id="disconnectSourceBtn" class="tool-chip-btn hidden" title="Disconnect capture source">
-                            <span>🔌</span>
-                            <span>Disconnect</span>
-                        </button>
+                        <div id="waveSourceActions" class="wave-source-actions hidden" aria-label="Audio Source & File Controls">
+                            <button type="button" id="captureTabBtn" class="tool-chip-btn" title="Switch to Browser Tab / System Audio">
+                                <span>🖥️</span>
+                                <span>Tab</span>
+                            </button>
+                            <button type="button" id="headerMicBtn" class="tool-chip-btn" title="Switch to Microphone / Line-In">
+                                <span>🎙️</span>
+                                <span>Mic</span>
+                            </button>
+                            <button type="button" id="openFileBtn" class="tool-chip-btn" title="Open an audio file from your device">
+                                <span>📂</span>
+                                <span>Open Audio</span>
+                            </button>
+                            <button type="button" id="disconnectSourceBtn" class="tool-chip-btn hidden" title="Disconnect capture source">
+                                <span>🔌</span>
+                                <span>Disconnect</span>
+                            </button>
+                        </div>
                         <span id="waveLiveViewBadge" class="wave-live-pill hidden">Live Scroll</span>
                         <span id="lcdFormatInfo" class="lcd-sub">44.1 kHz &bull; Stereo</span>
                     </div>
@@ -547,10 +561,16 @@
                         <h2 class="pane-title">🎵 Tracks</h2>
                         <span id="trackCountBadge" class="pane-badge">0 Tracks</span>
                     </div>
-                    <button type="button" id="quickAutoSplitBtn" class="studio-btn studio-btn-emerald studio-btn-compact" disabled>
-                        <span>🔍</span>
-                        <span>Auto-Split</span>
-                    </button>
+                    <div class="pane-header-actions">
+                        <button type="button" id="autoTagAllBtn" class="studio-btn studio-btn-compact hidden" title="Auto-tag all untagged songs via AcoustID">
+                            <span>🪄</span>
+                            <span id="autoTagAllLabel">Auto-Tag All</span>
+                        </button>
+                        <button type="button" id="quickAutoSplitBtn" class="studio-btn studio-btn-emerald studio-btn-compact" disabled>
+                            <span>🔍</span>
+                            <span>Auto-Split</span>
+                        </button>
+                    </div>
                 </div>
 
                 <div id="tracksList" class="tracks-queue-list"></div>
@@ -636,19 +656,19 @@
                 <div class="seo-guides-block">
                     <h2>Popular Workflows &amp; Guides</h2>
                     <div class="seo-guides-grid">
-                        <a href="/record-browser-tab-audio.html" class="seo-guide-card">
+                        <a href="/record-browser-tab-audio.html" target="_blank" rel="noopener noreferrer" class="seo-guide-card">
                             <strong>🖥️ Record Browser Tab Audio</strong>
                             <span>Capture Chrome &amp; Edge streaming tabs to MP3 with zero installs or loopback drivers.</span>
                         </a>
-                        <a href="/split-mp3-on-silence.html" class="seo-guide-card">
+                        <a href="/split-mp3-on-silence.html" target="_blank" rel="noopener noreferrer" class="seo-guide-card">
                             <strong>✂️ Split MP3 &amp; WAV on Silence</strong>
                             <span>Automatically break full-album recordings and mixes into separate tagged songs.</span>
                         </a>
-                        <a href="/mp3-auto-tagger.html" class="seo-guide-card">
+                        <a href="/mp3-auto-tagger.html" target="_blank" rel="noopener noreferrer" class="seo-guide-card">
                             <strong>🏷️ Free Online MP3 Auto-Tagger</strong>
                             <span>Identify songs locally via Chromaprint WASM + AcoustID to embed ID3 tags &amp; cover art.</span>
                         </a>
-                        <a href="/record-vinyl-cassette-to-mp3.html" class="seo-guide-card">
+                        <a href="/record-vinyl-cassette-to-mp3.html" target="_blank" rel="noopener noreferrer" class="seo-guide-card">
                             <strong>📀 Digitize Vinyl &amp; Cassette Tapes</strong>
                             <span>Record USB turntables and tape decks with analog silence presets &amp; clip meters.</span>
                         </a>
@@ -762,6 +782,27 @@
         </div>
     </div>
 
+    <div id="recordChoiceModal" class="modal" role="dialog" aria-labelledby="recordChoiceTitle" aria-hidden="true">
+        <div class="modal-content modal-content-compact">
+            <button type="button" class="modal-close" id="recordChoiceCloseBtn" aria-label="Close modal">&times;</button>
+            <h2 id="recordChoiceTitle">Start New Recording?</h2>
+            <p>You already have audio in your current session. How would you like to record?</p>
+            <div class="modal-actions-row">
+                <button type="button" id="recordChoiceAppendBtn" class="studio-btn studio-btn-primary">
+                    <span>➕</span>
+                    <span>Append to Waveform</span>
+                </button>
+                <button type="button" id="recordChoiceFreshBtn" class="studio-btn studio-btn-orange">
+                    <span>🔄</span>
+                    <span>Start Fresh</span>
+                </button>
+                <button type="button" id="recordChoiceCancelBtn" class="studio-btn">
+                    <span>Cancel</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <div id="disclaimerModal" class="modal" role="dialog" aria-labelledby="disclaimerTitle" aria-hidden="true">
         <div class="modal-content">
             <button type="button" class="modal-close" onclick="closeModal('disclaimerModal')" aria-label="Close modal">&times;</button>
@@ -773,10 +814,10 @@
         </div>
     </div>
 
-    <script src="export-engine.js?v=20261125_07"></script>
-    <script src="identify-engine.js?v=20261125_07"></script>
-    <script src="audio-engine.js?v=20261125_08"></script>
-    <script src="app.js?v=20261205_03"></script>
+    <script src="export-engine.js?v=20261206_01"></script>
+    <script src="identify-engine.js?v=20261206_01"></script>
+    <script src="audio-engine.js?v=20261206_01"></script>
+    <script src="app.js?v=20261206_01"></script>
 </body>
 
 </html>

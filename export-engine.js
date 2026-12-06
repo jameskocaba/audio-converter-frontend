@@ -383,7 +383,7 @@
                     cleanup();
                     encodeMp3MainThreadFallback(left, right, sampleRate, kbps, meta, onProgress).then(resolve, reject);
                 }
-            }, 3000);
+            }, 8000);
 
             worker.onmessage = (e) => {
                 workerResponded = true;

@@ -11,14 +11,18 @@
     const DEFAULT_ACOUSTID_CLIENT_KEY = 'MTVnNF4Ow5';
     const MAX_FINGERPRINT_SECONDS = 120;
     const MIN_SCORE = 0.50;
-    const RATE_LIMIT_GAP_MS = 400;
+    const RATE_LIMIT_GAP_MS = 650;
+    const ITUNES_RATE_LIMIT_GAP_MS = 350;
 
     let fpQueue = Promise.resolve();
     let acoustQueue = Promise.resolve();
+    let itunesQueue = Promise.resolve();
     let lastAcoustRequestAt = 0;
+    let lastItunesRequestAt = 0;
 
     let fpWorker = null;
     let fpWorkerUrl = null;
+    let fpWorkerInitialized = false;
     let nextWorkerReqId = 1;
     const pendingWorkerReqs = new Map();
 
@@ -150,8 +154,7 @@
             const patchedJs = jsText
                 .replace(/export\s+default\s+createChromaprintModule\s*;?/g, '')
                 .replace(/\bimport\.meta\.url\b/g, JSON.stringify(jsUrl));
-            const wasmMod = await WebAssembly.compile(wasmBuf);
-            return { patchedJs, wasmMod, wasmBytes: new Uint8Array(wasmBuf) };
+            return { patchedJs, wasmBytes: new Uint8Array(wasmBuf) };
         })().catch((err) => {
             classicAssetPromise = null;
             throw err;
@@ -206,20 +209,17 @@
         const workerCode = `
 ${patchedJs}
 let modPromise = null;
-let loadedWasmMod = null;
 
-function ensureModule(wasmMod) {
-    if (modPromise && loadedWasmMod === wasmMod) return modPromise;
-    loadedWasmMod = wasmMod;
+function ensureModule(wasmBytes) {
+    if (modPromise) return modPromise;
+    if (!wasmBytes) {
+        return Promise.reject(new Error('Chromaprint WASM bytes not initialized'));
+    }
     modPromise = createChromaprintModule({
-        instantiateWasm: function (imports, receiveInstance) {
-            WebAssembly.instantiate(wasmMod, imports).then(function (instance) {
-                receiveInstance(instance, wasmMod);
-            }, function (err) {
-                throw err;
-            });
-            return {};
-        }
+        wasmBinary: wasmBytes
+    }).catch(function (err) {
+        modPromise = null;
+        throw err;
     });
     return modPromise;
 }
@@ -227,8 +227,8 @@ function ensureModule(wasmMod) {
 ${runLibChromaprint.toString()}
 
 self.onmessage = function (ev) {
-    const { id, wasmMod, sampleRate, buffer } = ev.data || {};
-    ensureModule(wasmMod).then(function (M) {
+    const { id, wasmBytes, sampleRate, buffer } = ev.data || {};
+    ensureModule(wasmBytes).then(function (M) {
         const samples = new Int16Array(buffer);
         const fp = runLibChromaprint(M, sampleRate, samples);
         self.postMessage({ id, ok: true, fingerprint: fp });
@@ -242,6 +242,7 @@ self.onmessage = function (ev) {
             const blob = new Blob([workerCode], { type: 'application/javascript' });
             fpWorkerUrl = URL.createObjectURL(blob);
             fpWorker = new Worker(fpWorkerUrl);
+            fpWorkerInitialized = false;
 
             fpWorker.onmessage = (ev) => {
                 const { id, ok, fingerprint: fp, error } = ev.data || {};
@@ -260,6 +261,7 @@ self.onmessage = function (ev) {
                 pendingWorkerReqs.clear();
                 try { fpWorker.terminate(); } catch (_) { }
                 fpWorker = null;
+                fpWorkerInitialized = false;
                 if (fpWorkerUrl) {
                     try { URL.revokeObjectURL(fpWorkerUrl); } catch (_) { }
                     fpWorkerUrl = null;
@@ -268,25 +270,29 @@ self.onmessage = function (ev) {
             return fpWorker;
         } catch (_) {
             fpWorker = null;
+            fpWorkerInitialized = false;
             return null;
         }
     }
 
     async function computeFingerprintInWorker(mono, effectiveRate, jsUrl, wasmUrl) {
-        const { patchedJs, wasmMod } = await loadClassicWorkerAssets(jsUrl, wasmUrl);
+        const { patchedJs, wasmBytes } = await loadClassicWorkerAssets(jsUrl, wasmUrl);
         const worker = getFingerprintWorker(patchedJs);
         if (!worker) throw new Error('Web Worker unavailable');
 
         const copy = new Int16Array(mono);
         const id = nextWorkerReqId++;
+        const needsInit = !fpWorkerInitialized;
+        const initWasmCopy = needsInit ? wasmBytes.slice() : null;
         return new Promise((resolve, reject) => {
             let settled = false;
             const startupTimer = setTimeout(() => {
                 if (settled) return;
                 settled = true;
+                if (needsInit) fpWorkerInitialized = false;
                 pendingWorkerReqs.delete(id);
                 reject(new Error('Chromaprint worker timeout'));
-            }, 15000);
+            }, 20000);
 
             pendingWorkerReqs.set(id, {
                 resolve: (val) => {
@@ -298,16 +304,26 @@ self.onmessage = function (ev) {
                 reject: (err) => {
                     if (settled) return;
                     settled = true;
+                    if (needsInit) fpWorkerInitialized = false;
                     clearTimeout(startupTimer);
                     reject(err);
                 }
             });
             try {
-                worker.postMessage(
-                    { id, wasmMod, sampleRate: effectiveRate, buffer: copy.buffer },
-                    [copy.buffer]
-                );
+                if (initWasmCopy) {
+                    fpWorkerInitialized = true;
+                    worker.postMessage(
+                        { id, wasmBytes: initWasmCopy, sampleRate: effectiveRate, buffer: copy.buffer },
+                        [initWasmCopy.buffer, copy.buffer]
+                    );
+                } else {
+                    worker.postMessage(
+                        { id, sampleRate: effectiveRate, buffer: copy.buffer },
+                        [copy.buffer]
+                    );
+                }
             } catch (err) {
+                if (needsInit) fpWorkerInitialized = false;
                 if (!settled) {
                     settled = true;
                     clearTimeout(startupTimer);
@@ -409,12 +425,6 @@ self.onmessage = function (ev) {
         if (!fp) return Promise.reject(new Error('Empty fingerprint'));
 
         const task = acoustQueue.then(async () => {
-            const elapsed = Date.now() - lastAcoustRequestAt;
-            if (elapsed < RATE_LIMIT_GAP_MS) {
-                await new Promise(r => setTimeout(r, RATE_LIMIT_GAP_MS - elapsed));
-            }
-            lastAcoustRequestAt = Date.now();
-
             const formParams = {
                 client: key,
                 meta: 'recordings releasegroups',
@@ -423,9 +433,20 @@ self.onmessage = function (ev) {
                 format: 'json'
             };
 
-            try {
+            const maxAttempts = 3;
+            let lastErr = null;
+            let sawNetworkCorsErr = false;
+
+            for (let attempt = 0; attempt < maxAttempts; attempt++) {
+                const waitGap = attempt === 0 ? RATE_LIMIT_GAP_MS : (1200 * attempt);
+                const elapsed = Date.now() - lastAcoustRequestAt;
+                if (elapsed < waitGap) {
+                    await new Promise(r => setTimeout(r, waitGap - elapsed));
+                }
+                lastAcoustRequestAt = Date.now();
+
                 const controller = typeof AbortController === 'function' ? new AbortController() : null;
-                const timer = controller ? setTimeout(() => controller.abort(), 10000) : null;
+                const timer = controller ? setTimeout(() => controller.abort(), 12000) : null;
                 try {
                     const resp = await fetch('https://api.acoustid.org/v2/lookup', {
                         method: 'POST',
@@ -433,18 +454,45 @@ self.onmessage = function (ev) {
                         body: new URLSearchParams(formParams).toString(),
                         signal: controller ? controller.signal : undefined
                     });
+
+                    if (resp.status === 429 || resp.status >= 500) {
+                        lastErr = new Error(`AcoustID temporarily busy (HTTP ${resp.status})`);
+                        continue;
+                    }
+
                     if (resp.ok || resp.status === 400) {
                         const data = await resp.json();
-                        if (data && typeof data === 'object') return data;
+                        if (data && typeof data === 'object') {
+                            if (data.status === 'error') {
+                                const code = Number(data.error && data.error.code);
+                                const msg = (data.error && data.error.message) || 'AcoustID error';
+                                // Code 4/5 = rate limit or temporary internal error -> retry with backoff
+                                if ((code === 4 || code === 5 || /rate|limit|busy|timeout/i.test(msg)) && attempt < maxAttempts - 1) {
+                                    lastErr = new Error(msg);
+                                    continue;
+                                }
+                                throw new Error(msg);
+                            }
+                            return data;
+                        }
+                    }
+                    lastErr = new Error(`AcoustID unexpected HTTP ${resp.status}`);
+                } catch (err) {
+                    lastErr = err;
+                    // TypeError from fetch usually indicates CORS/network block -> eligible for JSONP fallback
+                    if (err && err.name === 'TypeError') {
+                        sawNetworkCorsErr = true;
+                        break;
                     }
                 } finally {
                     if (timer) clearTimeout(timer);
                 }
-            } catch (_) {
-                // Fall back to JSONP if fetch fails due to CORS or network proxy
             }
 
-            return await lookupAcoustIdJsonp(formParams);
+            if (sawNetworkCorsErr) {
+                return await lookupAcoustIdJsonp(formParams);
+            }
+            throw lastErr || new Error('AcoustID lookup failed');
         });
 
         acoustQueue = task.catch(() => {});
@@ -544,78 +592,89 @@ self.onmessage = function (ev) {
             .trim();
     }
 
-    async function enrichFromItunes(title, artist) {
+    function enrichFromItunes(title, artist) {
         const empty = { matched: false, title: '', artist: '', album: '', year: '', genre: '', coverUrl: '', coverBytes: null, coverMime: '' };
         const t = String(title || '').trim();
         const a = String(artist || '').trim();
-        if (!t) return empty;
+        if (!t) return Promise.resolve(empty);
 
-        const term = a ? `${a} ${t}` : t;
-        const controller = typeof AbortController === 'function' ? new AbortController() : null;
-        const timer = controller ? setTimeout(() => controller.abort(), 6000) : null;
-
-        let json = null;
-        try {
-            const url = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=music&entity=song&limit=5`;
-            const resp = await fetch(url, { signal: controller ? controller.signal : undefined });
-            if (!resp.ok) return empty;
-            json = await resp.json();
-        } catch (_) {
-            return empty;
-        } finally {
-            if (timer) clearTimeout(timer);
-        }
-
-        const list = json && Array.isArray(json.results) ? json.results : [];
-        if (list.length === 0) return empty;
-
-        const nt = normMatchStr(t);
-        const na = normMatchStr(a);
-        let best = null;
-        let bestRank = -1;
-        for (const item of list) {
-            const it = normMatchStr(item.trackName);
-            const ia = normMatchStr(item.artistName);
-            let rank = 0;
-            if (nt && (it === nt || it.includes(nt) || nt.includes(it))) rank += 2;
-            if (na && (ia === na || ia.includes(na) || na.includes(ia))) rank += 2;
-            if (item.artworkUrl100) rank += 1;
-            if (rank > bestRank) {
-                bestRank = rank;
-                best = item;
+        const task = itunesQueue.then(async () => {
+            const elapsed = Date.now() - lastItunesRequestAt;
+            if (elapsed < ITUNES_RATE_LIMIT_GAP_MS) {
+                await new Promise(r => setTimeout(r, ITUNES_RATE_LIMIT_GAP_MS - elapsed));
             }
-        }
+            lastItunesRequestAt = Date.now();
 
-        if (!best || bestRank < 2) return empty;
+            const term = a ? `${a} ${t}` : t;
+            const controller = typeof AbortController === 'function' ? new AbortController() : null;
+            const timer = controller ? setTimeout(() => controller.abort(), 7000) : null;
 
-        const matchedTitle = String(best.trackName || '').trim();
-        const matchedArtist = String(best.artistName || '').trim();
-        const album = String(best.collectionName || '').trim();
-        const yearMatch = String(best.releaseDate || '').match(/\b(19\d\d|20\d\d)\b/);
-        const year = yearMatch ? yearMatch[1] : '';
-        const genre = String(best.primaryGenreName || '').trim();
-        const coverUrl = best.artworkUrl100 ? String(best.artworkUrl100).replace(/100x100bb/i, '600x600bb') : '';
-
-        let coverBytes = null;
-        let coverMime = '';
-        if (coverUrl) {
-            const imgCtrl = typeof AbortController === 'function' ? new AbortController() : null;
-            const imgTimer = imgCtrl ? setTimeout(() => imgCtrl.abort(), 6000) : null;
+            let json = null;
             try {
-                const imgResp = await fetch(coverUrl, { signal: imgCtrl ? imgCtrl.signal : undefined });
-                if (imgResp.ok) {
-                    coverBytes = new Uint8Array(await imgResp.arrayBuffer());
-                    coverMime = (imgResp.headers && imgResp.headers.get('content-type')) || 'image/jpeg';
-                }
+                const url = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=music&entity=song&limit=5`;
+                const resp = await fetch(url, { signal: controller ? controller.signal : undefined });
+                if (!resp.ok) return empty;
+                json = await resp.json();
             } catch (_) {
-                coverBytes = null;
-                coverMime = '';
+                return empty;
             } finally {
-                if (imgTimer) clearTimeout(imgTimer);
+                if (timer) clearTimeout(timer);
             }
-        }
 
-        return { matched: true, title: matchedTitle, artist: matchedArtist, album, year, genre, coverUrl, coverBytes, coverMime };
+            const list = json && Array.isArray(json.results) ? json.results : [];
+            if (list.length === 0) return empty;
+
+            const nt = normMatchStr(t);
+            const na = normMatchStr(a);
+            let best = null;
+            let bestRank = -1;
+            for (const item of list) {
+                const it = normMatchStr(item.trackName);
+                const ia = normMatchStr(item.artistName);
+                let rank = 0;
+                if (nt && (it === nt || it.includes(nt) || nt.includes(it))) rank += 2;
+                if (na && (ia === na || ia.includes(na) || na.includes(ia))) rank += 2;
+                if (item.artworkUrl100) rank += 1;
+                if (rank > bestRank) {
+                    bestRank = rank;
+                    best = item;
+                }
+            }
+
+            if (!best || bestRank < 2) return empty;
+
+            const matchedTitle = String(best.trackName || '').trim();
+            const matchedArtist = String(best.artistName || '').trim();
+            const album = String(best.collectionName || '').trim();
+            const yearMatch = String(best.releaseDate || '').match(/\b(19\d\d|20\d\d)\b/);
+            const year = yearMatch ? yearMatch[1] : '';
+            const genre = String(best.primaryGenreName || '').trim();
+            const coverUrl = best.artworkUrl100 ? String(best.artworkUrl100).replace(/100x100bb/i, '600x600bb') : '';
+
+            let coverBytes = null;
+            let coverMime = '';
+            if (coverUrl) {
+                const imgCtrl = typeof AbortController === 'function' ? new AbortController() : null;
+                const imgTimer = imgCtrl ? setTimeout(() => imgCtrl.abort(), 7000) : null;
+                try {
+                    const imgResp = await fetch(coverUrl, { signal: imgCtrl ? imgCtrl.signal : undefined });
+                    if (imgResp.ok) {
+                        coverBytes = new Uint8Array(await imgResp.arrayBuffer());
+                        coverMime = (imgResp.headers && imgResp.headers.get('content-type')) || 'image/jpeg';
+                    }
+                } catch (_) {
+                    coverBytes = null;
+                    coverMime = '';
+                } finally {
+                    if (imgTimer) clearTimeout(imgTimer);
+                }
+            }
+
+            return { matched: true, title: matchedTitle, artist: matchedArtist, album, year, genre, coverUrl, coverBytes, coverMime };
+        });
+
+        itunesQueue = task.catch(() => {});
+        return task;
     }
 
     function readSyncSafeInt(b, offset) {

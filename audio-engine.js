@@ -149,6 +149,18 @@
             return this.audioCtx;
         }
 
+        async resumeAudioContextIfNeeded() {
+            if (this.audioCtx && this.audioCtx.state === 'suspended') {
+                try {
+                    await this.audioCtx.resume();
+                    return true;
+                } catch (_) {
+                    return false;
+                }
+            }
+            return false;
+        }
+
         _setupSharedPlaybackNodes() {
             const ctx = this.audioCtx;
             this.playbackGainNode = ctx.createGain();
@@ -882,11 +894,31 @@
                             const silenceDur = chunkEnd - ls.silenceStartSample;
                             const trackDur = ls.silenceStartSample - ls.currentTrackStartSample;
                             if (silenceDur >= minSilenceSamples && trackDur >= minTrackSamples) {
-                                const trackEnd = Math.min(this.length, ls.silenceStartSample + padSamples);
+                                let trackStart = ls.currentTrackStartSample;
+                                let trackEnd = Math.min(this.length, ls.silenceStartSample + padSamples);
                                 ls.waitingForNextTrackStart = true;
                                 ls.inSilence = false;
-                                if (this.hasAudibleAudio(ls.currentTrackStartSample, trackEnd)) {
-                                    const track = this._createTrackObject(this.tracks.length, ls.currentTrackStartSample, trackEnd);
+                                if (this.hasAudibleAudio(trackStart, trackEnd)) {
+                                    if (this.settings.autoTrimSilence && trackEnd - trackStart > Math.round(this.sampleRate * 0.5)) {
+                                        let firstSound = -1;
+                                        let lastSound = -1;
+                                        for (let p = trackStart; p < trackEnd; p += frameLen) {
+                                            const fEnd = Math.min(trackEnd, p + frameLen);
+                                            if (computeStereoFrameDb(this.left, this.right, p, fEnd) >= thresholdDb) {
+                                                if (firstSound === -1) firstSound = p;
+                                                lastSound = fEnd;
+                                            }
+                                        }
+                                        if (firstSound !== -1 && lastSound > firstSound) {
+                                            const tStart = Math.max(trackStart, firstSound - padSamples);
+                                            const tEnd = Math.min(trackEnd, lastSound + padSamples);
+                                            if (tEnd - tStart > Math.round(this.sampleRate * 0.5)) {
+                                                trackStart = tStart;
+                                                trackEnd = tEnd;
+                                            }
+                                        }
+                                    }
+                                    const track = this._createTrackObject(this.tracks.length, trackStart, trackEnd);
                                     this.tracks.push(track);
                                     ls.takeHadTracksCreated = true;
                                     this._emit('onTrackAutoSplit', track);

@@ -19,13 +19,16 @@
         const supportsFolderPicker = !isMobileUa && ExportEngine.supportsDirectoryPicker();
 
         // --- DOM Elements ---
+        const brandHomeLink = document.getElementById('brandHomeLink');
         const guidedStepBanner = document.getElementById('guidedStepBanner');
+        const waveSourceActions = document.getElementById('waveSourceActions');
         const captureTabBtn = document.getElementById('captureTabBtn');
         const emptyCaptureTabBtn = document.getElementById('emptyCaptureTabBtn');
         const marathonModeBtn = document.getElementById('marathonModeBtn');
         const marathonModeLabel = document.getElementById('marathonModeLabel');
         const captureMicBtn = document.getElementById('captureMicBtn');
         const captureMicLabel = document.getElementById('captureMicLabel');
+        const headerMicBtn = document.getElementById('headerMicBtn');
         const emptyCaptureMicBtn = document.getElementById('emptyCaptureMicBtn');
         const micDeviceSelect = document.getElementById('micDeviceSelect');
         const openFileBtn = document.getElementById('openFileBtn');
@@ -44,6 +47,13 @@
         const postExportShareText = document.getElementById('postExportShareText');
         const shareStudioBtn = document.getElementById('shareStudioBtn');
         const dismissShareBarBtn = document.getElementById('dismissShareBarBtn');
+        const autoTagAllBtn = document.getElementById('autoTagAllBtn');
+        const autoTagAllLabel = document.getElementById('autoTagAllLabel');
+        const recordChoiceModal = document.getElementById('recordChoiceModal');
+        const recordChoiceAppendBtn = document.getElementById('recordChoiceAppendBtn');
+        const recordChoiceFreshBtn = document.getElementById('recordChoiceFreshBtn');
+        const recordChoiceCancelBtn = document.getElementById('recordChoiceCancelBtn');
+        const recordChoiceCloseBtn = document.getElementById('recordChoiceCloseBtn');
 
         // Transport, L/R Recording Meters & Wave Header
         const recordBtn = document.getElementById('recordBtn');
@@ -155,12 +165,17 @@
         let coverArtBytes = null;
         let coverArtMime = 'image/jpeg';
         let userEditedCoverArt = false;
+        let userEditedSessionAlbum = false;
+        let userEditedSessionArtist = false;
+        let userEditedSessionGenre = false;
+        let userEditedSessionYear = false;
         let isExporting = false;
         let autoSaveQueue = Promise.resolve();
         let lastObservedRecLength = 0;
         let prevRecordState = 'idle';
         let lastRecordingNoSound = false;
         let wakeLockSentinel = null;
+        let bgRecordingTimerId = null;
         let diskAudioEl = null;
         let diskAudioUrl = '';
         let playingDiskTrackId = null;
@@ -203,11 +218,11 @@
             if (captureTabBtn) captureTabBtn.classList.add('hidden');
             if (emptyCaptureTabBtn) emptyCaptureTabBtn.classList.add('hidden');
             if (captureMicBtn) captureMicBtn.classList.add('studio-btn-primary');
-            if (captureMicLabel) captureMicLabel.textContent = 'Tap to Record';
+            if (captureMicLabel) captureMicLabel.textContent = 'Use Mic';
             if (emptyCaptureMicBtn) emptyCaptureMicBtn.classList.remove('hidden');
             if (mobileHintBanner) mobileHintBanner.classList.remove('hidden');
             if (emptyCardDesc) {
-                emptyCardDesc.innerHTML = 'Tap <strong>Tap to Record</strong> or <strong>Open Audio</strong> — Left &amp; Right wave streams appear live here.';
+                emptyCardDesc.innerHTML = 'Tap <strong>Record</strong> or <strong>Open Audio</strong> — Left &amp; Right wave streams appear live here.';
             }
         }
         if (!supportsFolderPicker) {
@@ -371,7 +386,8 @@
             }
 
             if (musicOnly && !track.identifying) {
-                const settledUnmatched = track.autoTagStatus === 'unmatched' || (track.autoTagAttempted && !track.identified && track.tagSource !== 'id3');
+                const settledUnmatched = track.autoTagStatus === 'unmatched' ||
+                    (track.autoTagAttempted && track.autoTagStatus !== 'error' && !track.identified && track.tagSource !== 'id3');
                 if (settledUnmatched) {
                     track.skippedAd = true;
                     track.skipReason = 'unrecognized';
@@ -480,10 +496,52 @@
             } catch (_) { }
         }
 
+        function checkHighRamWarning(nowMs = Date.now()) {
+            if (engine.recordState !== 'recording') return;
+            if (nowMs - lastRamCheckMs <= 5000) return;
+            lastRamCheckMs = nowMs;
+            if (!isTrackByTrackFlushActive() && !warnedHighRamWithoutFolder && engine.getRamUsageBytes() > 350 * 1024 * 1024) {
+                warnedHighRamWithoutFolder = true;
+                showToast(
+                    supportsFolderPicker
+                        ? '⚡ Long recording: connect a Save Folder (top right) to enable Track-by-Track Flush & keep RAM low.'
+                        : '⚡ Long recording: enable Auto-Download Live Tracks in Settings to flush RAM track-by-track.',
+                    'warning'
+                );
+            }
+        }
+
+        function syncBackgroundRecordingHeartbeat() {
+            const active = engine.recordState === 'recording' || engine.recordState === 'armed' || engine.recordState === 'paused';
+            if (active && !bgRecordingTimerId) {
+                bgRecordingTimerId = window.setInterval(() => {
+                    if (engine.recordState === 'idle') {
+                        window.clearInterval(bgRecordingTimerId);
+                        bgRecordingTimerId = null;
+                        return;
+                    }
+                    if (engine.recordState === 'recording' && lcdTimecode) {
+                        lcdTimecode.textContent = formatTimecode(engine.getTotalDurationSeconds());
+                    }
+                    syncTabIndicator(false);
+                    checkHighRamWarning(Date.now());
+                }, 1000);
+            } else if (!active && bgRecordingTimerId) {
+                window.clearInterval(bgRecordingTimerId);
+                bgRecordingTimerId = null;
+            }
+        }
+
         document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible' &&
-                (engine.recordState === 'recording' || engine.recordState === 'armed')) {
-                acquireWakeLock();
+            if (document.visibilityState === 'visible') {
+                if (engine.recordState === 'recording' || engine.recordState === 'armed') {
+                    acquireWakeLock();
+                }
+                if (engine.recordState !== 'idle' || engine.isPlaying || engine.isSourceConnected()) {
+                    engine.resumeAudioContextIfNeeded();
+                }
+                syncTabIndicator(true);
+                clampViewport();
             }
         });
 
@@ -692,6 +750,7 @@
                         usedSavedFilenames.clear();
                         warnedHighRamWithoutFolder = false;
                         visibleFlushedLimit = TRACKS_WINDOW_STEP;
+                        clearAutoFilledSessionMeta();
                     }
                 } else if (state === 'idle') {
                     if (noSoundDetected) {
@@ -699,6 +758,7 @@
                     }
                     releaseWakeLock();
                 }
+                syncBackgroundRecordingHeartbeat();
                 if (state === 'armed') {
                     showToast('Armed — recording begins as soon as sound starts.', 'warning');
                 }
@@ -755,7 +815,7 @@
                 }
                 if (shouldTag || inFlightIdentifyPromises.has(track.id)) {
                     if (isLiveAutoSaveAvailable() || isCommercialFilterEnabled()) {
-                        await waitForTrackAutoTag(track.id, 12000);
+                        await waitForTrackAutoTag(track.id, 18000);
                     }
                 }
                 const latest = engine.tracks.find(t => t.id === track.id) || track;
@@ -898,7 +958,7 @@
             } else if (supportsDisplayCapture) {
                 guidedStepBanner.innerHTML = '<span class="guided-steps-flow"><span class="guided-step-item">✨ <strong>Step 1:</strong> Tap <strong>Record</strong> (or <strong>Open Audio</strong>)</span><span class="guided-step-sep" aria-hidden="true">→</span><span class="guided-step-item"><strong>Step 2:</strong> Choose what to share</span><span class="guided-step-sep" aria-hidden="true">→</span><span class="guided-step-item"><strong>Step 3:</strong> Navigate back to <strong>MP3aud.io</strong></span></span>';
             } else {
-                guidedStepBanner.innerHTML = '<span class="guided-steps-flow"><span class="guided-step-item">✨ <strong>Step 1:</strong> Tap <strong>Tap to Record</strong> (or <strong>Open Audio</strong>)</span><span class="guided-step-sep" aria-hidden="true">→</span><span class="guided-step-item"><strong>Step 2:</strong> Choose what to share</span><span class="guided-step-sep" aria-hidden="true">→</span><span class="guided-step-item"><strong>Step 3:</strong> Navigate back to <strong>MP3aud.io</strong></span></span>';
+                guidedStepBanner.innerHTML = '<span class="guided-steps-flow"><span class="guided-step-item">✨ <strong>Step 1:</strong> Tap <strong>Record</strong> (or <strong>Open Audio</strong>)</span><span class="guided-step-sep" aria-hidden="true">→</span><span class="guided-step-item"><strong>Step 2:</strong> Allow microphone access</span><span class="guided-step-sep" aria-hidden="true">→</span><span class="guided-step-item"><strong>Step 3:</strong> Tap <strong>Stop</strong> &amp; save your MP3</span></span>';
             }
         }
 
@@ -945,10 +1005,16 @@
 
         // --- Source Connection Handlers ---
         async function handleCaptureTabClick() {
+            let appendMode = false;
+            if (engine.recordState === 'idle' && engine.length > 0) {
+                const choice = await promptRecordChoice();
+                if (choice === 'cancel') return;
+                appendMode = choice === 'append';
+            }
             try {
                 await engine.connectDisplayAudio();
                 userHasZoomed = false;
-                engine.startRecording(false);
+                engine.startRecording(appendMode);
                 trackEvent('record_started', { source: 'tab', marathon: isTrackByTrackFlushActive() });
                 showToast('Recording live! Play music in your shared tab.', 'success');
             } catch (err) {
@@ -990,12 +1056,18 @@
         }
 
         async function handleCaptureMicClick() {
+            let appendMode = false;
+            if (engine.recordState === 'idle' && engine.length > 0) {
+                const choice = await promptRecordChoice();
+                if (choice === 'cancel') return;
+                appendMode = choice === 'append';
+            }
             try {
                 const devId = micDeviceSelect ? micDeviceSelect.value : '';
                 await engine.connectMicAudio(devId);
                 await refreshMicDevices();
                 userHasZoomed = false;
-                engine.startRecording(false);
+                engine.startRecording(appendMode);
                 trackEvent('record_started', { source: 'mic', marathon: isTrackByTrackFlushActive() });
             } catch (err) {
                 trackEvent('record_permission_denied', { source: 'mic', reason: (err && err.name) || 'error' });
@@ -1025,7 +1097,18 @@
             } catch (_) { }
         }
 
-        function applySessionMetaIfEmpty(meta = {}) {
+        function clearAutoFilledSessionMeta() {
+            if (!userEditedSessionAlbum && albumMetaInput) albumMetaInput.value = '';
+            if (!userEditedSessionArtist && albumArtistMetaInput) albumArtistMetaInput.value = '';
+            if (!userEditedSessionGenre && genreMetaInput) genreMetaInput.value = '';
+            if (!userEditedSessionYear && yearMetaInput) yearMetaInput.value = '';
+            if (!userEditedCoverArt && coverArtBytes) setCoverArtPreview(null);
+        }
+
+        function applySessionMetaIfEmpty(meta = {}, { fromImport = false } = {}) {
+            // Only pre-fill global session defaults from a single imported file's ID3 tags,
+            // never from individual auto-tagged recorded tracks (which would leak Track 1's album/cover onto Track 2+).
+            if (!fromImport) return;
             if (albumMetaInput && meta.album && !albumMetaInput.value.trim()) {
                 albumMetaInput.value = meta.album;
             }
@@ -1052,12 +1135,13 @@
             return true;
         }
 
-        function waitForTrackAutoTag(trackId, timeoutMs = 8000) {
+        function waitForTrackAutoTag(trackId, baseTimeoutMs = 15000) {
             const p = inFlightIdentifyPromises.get(trackId);
             if (!p) return Promise.resolve();
+            const queueScaled = Math.min(90000, Math.max(baseTimeoutMs, 12000 + inFlightIdentifyPromises.size * 6500));
             return Promise.race([
                 p.catch(() => false),
-                new Promise(r => setTimeout(r, timeoutMs))
+                new Promise(r => setTimeout(r, queueScaled))
             ]);
         }
 
@@ -1110,9 +1194,11 @@
                             identifying: false,
                             identified: true,
                             autoTagStatus: 'tagged',
-                            tagSource: 'auto',
-                            saved: false
+                            tagSource: 'auto'
                         };
+                        if (!liveTrk.flushed && !liveTrk.evictedFromRam) {
+                            patch.saved = false;
+                        }
                         const canReplaceTitle = forceOverwrite || (
                             !liveTrk.userEditedTitle &&
                             (!liveTrk.hasId3Title || IdentifyEngine.isGenericTrackTitle(liveTrk.title))
@@ -1143,13 +1229,6 @@
 
                         engine.updateTrackMeta(trackId, patch);
                         evaluateCommercialFilterForTrack(liveTrk);
-                        applySessionMetaIfEmpty({
-                            album: result.album,
-                            year: result.year,
-                            genre: result.genre,
-                            coverBytes: result.coverBytes,
-                            coverMime: result.coverMime
-                        });
                         syncWaveTrackDisplay();
                         renderTracksList();
                         const dispArtist = (patch.artist || liveTrk.artist || '').trim();
@@ -1171,9 +1250,11 @@
                                 identifying: false,
                                 identified: true,
                                 autoTagStatus: 'tagged',
-                                tagSource: latestTrk.tagSource === 'id3' ? 'id3' : 'auto',
-                                saved: false
+                                tagSource: latestTrk.tagSource === 'id3' ? 'id3' : 'auto'
                             };
+                            if (!latestTrk.flushed && !latestTrk.evictedFromRam) {
+                                patch.saved = false;
+                            }
                             if (extra.title && (forceOverwrite || (!latestTrk.userEditedTitle && !latestTrk.hasId3Title))) {
                                 patch.title = extra.title;
                             }
@@ -1195,13 +1276,6 @@
                             }
                             engine.updateTrackMeta(trackId, patch);
                             evaluateCommercialFilterForTrack(latestTrk);
-                            applySessionMetaIfEmpty({
-                                album: extra.album,
-                                year: extra.year,
-                                genre: extra.genre,
-                                coverBytes: extra.coverBytes,
-                                coverMime: extra.coverMime
-                            });
                             syncWaveTrackDisplay();
                             renderTracksList();
                             const dispArtist = (patch.artist || latestTrk.artist || '').trim();
@@ -1226,7 +1300,8 @@
                     const liveTrk = (engine.tracks || []).find(t => t.id === trackId);
                     engine.updateTrackMeta(trackId, {
                         identifying: false,
-                        autoTagStatus: (liveTrk && liveTrk.tagSource === 'id3') ? 'tagged' : 'unmatched'
+                        autoTagAttempted: false,
+                        autoTagStatus: (liveTrk && liveTrk.tagSource === 'id3') ? 'tagged' : 'error'
                     });
                     if (liveTrk) evaluateCommercialFilterForTrack(liveTrk);
                     renderTracksList();
@@ -1236,6 +1311,7 @@
                     return false;
                 } finally {
                     inFlightIdentifyPromises.delete(trackId);
+                    updateAutoTagAllButton();
                 }
             })();
 
@@ -1259,10 +1335,11 @@
                 lastRecordingNoSound = false;
                 showToast(`Loading ${file.name}...`, 'info');
                 const info = await engine.importAudioFile(file);
+                clearAutoFilledSessionMeta();
                 if (albumArtistMetaInput && info.artist && !albumArtistMetaInput.value) {
                     albumArtistMetaInput.value = info.artist;
                 }
-                applySessionMetaIfEmpty(info);
+                applySessionMetaIfEmpty(info, { fromImport: true });
                 userHasZoomed = false;
                 clampViewport();
                 syncPanScrollbar();
@@ -1923,6 +2000,12 @@
                     tagPill.className = 'track-tag-pill is-tagging';
                     tagPill.textContent = '⏳ Auto-tagging…';
                     metaGroup.appendChild(tagPill);
+                } else if (trk.autoTagStatus === 'error') {
+                    const tagPill = document.createElement('span');
+                    tagPill.className = 'track-tag-pill is-skipped-ad';
+                    tagPill.textContent = '⚠️ Tagging retry needed';
+                    tagPill.title = 'AcoustID lookup timed out or was rate-limited — tap 🪄 or Auto-Tag All to retry';
+                    metaGroup.appendChild(tagPill);
                 } else {
                     const tagBits = [trk.album, trk.genre, trk.year].filter(Boolean);
                     if (trk.identified || tagBits.length > 0) {
@@ -2007,6 +2090,24 @@
                 row.appendChild(subRow);
                 tracksList.appendChild(row);
             });
+            updateAutoTagAllButton();
+        }
+
+        function updateAutoTagAllButton() {
+            if (!autoTagAllBtn || !IdentifyEngine) return;
+            const unflushed = (engine.tracks || []).filter(t => !t.flushed && !t.evictedFromRam);
+            const taggingNow = unflushed.filter(t => t.identifying || inFlightIdentifyPromises.has(t.id)).length;
+            const untagged = unflushed.filter(t => !t.identified && !t.identifying && !inFlightIdentifyPromises.has(t.id)).length;
+            const show = (untagged > 0 || taggingNow > 0) && engine.length > 0;
+            autoTagAllBtn.classList.toggle('hidden', !show);
+            autoTagAllBtn.disabled = taggingNow > 0 && untagged === 0;
+            if (autoTagAllLabel) {
+                if (taggingNow > 0) {
+                    autoTagAllLabel.textContent = `Tagging (${taggingNow})…`;
+                } else {
+                    autoTagAllLabel.textContent = untagged > 1 ? `Auto-Tag (${untagged})` : 'Auto-Tag';
+                }
+            }
         }
 
         // --- UI State Synchronization ---
@@ -2018,12 +2119,22 @@
             const isArmed = engine.recordState === 'armed';
             const isPaused = engine.recordState === 'paused';
             const hasSel = Boolean(engine.selection && engine.selection.endSample > engine.selection.startSample);
+            const hideEmptyHint = hasAudio || !isIdle || connected;
 
             if (waveformEmptyHint) {
-                waveformEmptyHint.classList.toggle('hidden', hasAudio || !isIdle || connected);
+                waveformEmptyHint.classList.toggle('hidden', hideEmptyHint);
+            }
+            if (waveSourceActions) {
+                waveSourceActions.classList.toggle('hidden', !hideEmptyHint);
+            }
+            if (captureTabBtn) {
+                captureTabBtn.classList.toggle('is-active', connected && engine.sourceMode === 'display');
+            }
+            if (headerMicBtn) {
+                headerMicBtn.classList.toggle('is-active', connected && engine.sourceMode === 'mic');
             }
             if (waveformToolsBar) {
-                waveformToolsBar.classList.toggle('hidden', !hasAudio);
+                waveformToolsBar.classList.toggle('hidden', !hasAudio && !engine.canUndo() && !engine.canRedo());
             }
             if (disconnectSourceBtn) {
                 disconnectSourceBtn.classList.toggle('hidden', !connected);
@@ -2568,18 +2679,7 @@
                 }
             }
 
-            if (engine.recordState === 'recording' && now - lastRamCheckMs > 5000) {
-                lastRamCheckMs = now;
-                if (!isTrackByTrackFlushActive() && !warnedHighRamWithoutFolder && engine.getRamUsageBytes() > 350 * 1024 * 1024) {
-                    warnedHighRamWithoutFolder = true;
-                    showToast(
-                        supportsFolderPicker
-                            ? '⚡ Long recording: connect a Save Folder (top right) to enable Track-by-Track Flush & keep RAM low.'
-                            : '⚡ Long recording: enable Auto-Download Live Tracks in Settings to flush RAM track-by-track.',
-                        'warning'
-                    );
-                }
-            }
+            checkHighRamWarning(Date.now());
 
             if (engine.isPlaying) {
                 syncWaveTrackDisplay();
@@ -3002,7 +3102,48 @@
         if (emptyCaptureTabBtn) emptyCaptureTabBtn.addEventListener('click', handleCaptureTabClick);
         if (marathonModeBtn) marathonModeBtn.addEventListener('click', handleMarathonModeClick);
         if (captureMicBtn) captureMicBtn.addEventListener('click', handleCaptureMicClick);
+        if (headerMicBtn) headerMicBtn.addEventListener('click', handleCaptureMicClick);
         if (emptyCaptureMicBtn) emptyCaptureMicBtn.addEventListener('click', handleCaptureMicClick);
+        if (micDeviceSelect) {
+            micDeviceSelect.addEventListener('change', async () => {
+                const selectedId = micDeviceSelect.value;
+                if (engine.recordState !== 'idle') {
+                    showToast('🎙️ Input device will switch after you stop recording.', 'info');
+                    return;
+                }
+                if (engine.isSourceConnected() && engine.sourceMode === 'mic') {
+                    try {
+                        const info = await engine.connectMicAudio(selectedId);
+                        await refreshMicDevices();
+                        showToast(`🎙️ Switched input to ${info.label}`, 'success');
+                    } catch (err) {
+                        showToast((err && err.message) || 'Could not switch audio input device.', 'error');
+                    }
+                }
+            });
+        }
+        if (brandHomeLink) {
+            brandHomeLink.addEventListener('click', (e) => {
+                const isRecActive = engine.recordState === 'recording' || engine.recordState === 'armed' || engine.recordState === 'paused';
+                if (isRecActive) {
+                    e.preventDefault();
+                    showToast('🔴 Recording in progress — stop and save before leaving this page.', 'warning', 4500);
+                }
+            });
+        }
+        if (autoTagAllBtn) {
+            autoTagAllBtn.addEventListener('click', () => {
+                const targets = (engine.tracks || []).filter(t => !t.flushed && !t.evictedFromRam && !t.identified && !t.identifying);
+                if (targets.length === 0) return;
+                targets.forEach(t => {
+                    t.autoTagAttempted = false;
+                    t.autoTagStatus = '';
+                });
+                targets.forEach(t => identifyTrackById(t.id, { manual: targets.length === 1, forceOverwrite: false }));
+                updateAutoTagAllButton();
+                showToast(`🪄 Auto-tagging ${targets.length} track${targets.length === 1 ? '' : 's'} via AcoustID…`, 'info');
+            });
+        }
         if (disconnectSourceBtn) disconnectSourceBtn.addEventListener('click', () => {
             if (engine.recordState !== 'idle') engine.stopRecording();
             engine.disconnectSource();
@@ -3044,6 +3185,37 @@
 
         if (pickFolderBtn) pickFolderBtn.addEventListener('click', handlePickFolder);
 
+        // Safe 3-way Re-Record Prompt (Append / Start Fresh / Cancel)
+        let pendingRecordChoiceResolve = null;
+        function closeRecordChoiceModal(choice = 'cancel') {
+            if (recordChoiceModal) {
+                recordChoiceModal.style.display = 'none';
+                recordChoiceModal.setAttribute('aria-hidden', 'true');
+            }
+            if (pendingRecordChoiceResolve) {
+                const res = pendingRecordChoiceResolve;
+                pendingRecordChoiceResolve = null;
+                res(choice);
+            }
+        }
+        function promptRecordChoice() {
+            if (!recordChoiceModal) return Promise.resolve('fresh');
+            return new Promise((resolve) => {
+                pendingRecordChoiceResolve = resolve;
+                recordChoiceModal.style.display = 'flex';
+                recordChoiceModal.setAttribute('aria-hidden', 'false');
+            });
+        }
+        if (recordChoiceAppendBtn) recordChoiceAppendBtn.addEventListener('click', () => closeRecordChoiceModal('append'));
+        if (recordChoiceFreshBtn) recordChoiceFreshBtn.addEventListener('click', () => closeRecordChoiceModal('fresh'));
+        if (recordChoiceCancelBtn) recordChoiceCancelBtn.addEventListener('click', () => closeRecordChoiceModal('cancel'));
+        if (recordChoiceCloseBtn) recordChoiceCloseBtn.addEventListener('click', () => closeRecordChoiceModal('cancel'));
+        if (recordChoiceModal) {
+            recordChoiceModal.addEventListener('click', (e) => {
+                if (e.target === recordChoiceModal) closeRecordChoiceModal('cancel');
+            });
+        }
+
         // 1-Click Smart Record Button
         if (recordBtn) {
             recordBtn.addEventListener('click', async () => {
@@ -3053,7 +3225,13 @@
                         else await handleCaptureMicClick();
                         return;
                     }
-                    engine.startRecording(engine.length > 0 && confirm('Append to existing waveform? Click Cancel to start fresh.'));
+                    if (engine.length > 0) {
+                        const choice = await promptRecordChoice();
+                        if (choice === 'cancel') return;
+                        engine.startRecording(choice === 'append');
+                    } else {
+                        engine.startRecording(false);
+                    }
                 } else {
                     engine.stopRecording();
                 }
@@ -3120,7 +3298,7 @@
             warnedHighRamWithoutFolder = false;
             visibleFlushedLimit = TRACKS_WINDOW_STEP;
             engine.clearSession();
-            showToast('Cleared waveform', 'info');
+            showToast('Cleared waveform — click ↶ Undo to restore', 'info');
         });
         if (zoomInBtn) zoomInBtn.addEventListener('click', () => zoomWaveform(0.6));
         if (zoomOutBtn) zoomOutBtn.addEventListener('click', () => zoomWaveform(1.6));
@@ -3391,6 +3569,7 @@
                 engine.seek(engine.length);
             } else if (e.key === 'Escape') {
                 closeInlineDrawers();
+                if (pendingRecordChoiceResolve) closeRecordChoiceModal('cancel');
             }
         });
 
@@ -3416,9 +3595,10 @@
             }
         });
 
-        if (yearMetaInput && !yearMetaInput.value) {
-            yearMetaInput.value = String(new Date().getFullYear());
-        }
+        if (albumMetaInput) albumMetaInput.addEventListener('input', () => { userEditedSessionAlbum = Boolean(albumMetaInput.value.trim()); });
+        if (albumArtistMetaInput) albumArtistMetaInput.addEventListener('input', () => { userEditedSessionArtist = Boolean(albumArtistMetaInput.value.trim()); });
+        if (genreMetaInput) genreMetaInput.addEventListener('input', () => { userEditedSessionGenre = Boolean(genreMetaInput.value.trim()); });
+        if (yearMetaInput) yearMetaInput.addEventListener('input', () => { userEditedSessionYear = Boolean(yearMetaInput.value.trim()); });
 
         window.__STUDIO_STATE__ = {
             engine,
