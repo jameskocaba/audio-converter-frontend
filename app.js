@@ -266,7 +266,8 @@
                 const payload = {
                     exportPreset: exportPresetSelect ? exportPresetSelect.value : 'mp3:192',
                     liveAutoSplit: liveAutoSplitToggle ? liveAutoSplitToggle.checked : true,
-                    soundActivated: soundActivatedToggle ? soundActivatedToggle.checked : false,
+                    soundActivated: soundActivatedToggle ? soundActivatedToggle.checked : true,
+                    soundActivatedMigratedV2: true,
                     autoTrimSilence: autoTrimSilenceToggle ? autoTrimSilenceToggle.checked : true,
                     autoIdentify: autoIdentifyToggle ? autoIdentifyToggle.checked : true,
                     skipShortAds: skipShortAdsToggle ? skipShortAdsToggle.checked : false,
@@ -292,7 +293,11 @@
                     exportPresetSelect.value = p.exportPreset;
                 }
                 if (liveAutoSplitToggle && typeof p.liveAutoSplit === 'boolean') liveAutoSplitToggle.checked = p.liveAutoSplit;
-                if (soundActivatedToggle && typeof p.soundActivated === 'boolean') soundActivatedToggle.checked = p.soundActivated;
+                if (soundActivatedToggle) {
+                    soundActivatedToggle.checked = p.soundActivatedMigratedV2 && typeof p.soundActivated === 'boolean'
+                        ? p.soundActivated
+                        : true;
+                }
                 if (autoTrimSilenceToggle && typeof p.autoTrimSilence === 'boolean') autoTrimSilenceToggle.checked = p.autoTrimSilence;
                 if (autoIdentifyToggle && typeof p.autoIdentify === 'boolean') autoIdentifyToggle.checked = p.autoIdentify;
                 if (skipShortAdsToggle && typeof p.skipShortAds === 'boolean') skipShortAdsToggle.checked = p.skipShortAds;
@@ -873,7 +878,11 @@
                 }
                 syncBackgroundRecordingHeartbeat();
                 if (state === 'armed') {
-                    showToast('Armed — recording begins as soon as sound starts.', 'warning');
+                    setTimeout(() => {
+                        if (engine.recordState === 'armed') {
+                            showToast('⚡ Armed — press Play on your audio tab and recording starts on the first note.', 'info', 4500);
+                        }
+                    }, 380);
                 }
                 if (state === 'idle' && engine.length > 0) {
                     userHasZoomed = false;
@@ -1074,7 +1083,7 @@
                     guidedStepBanner.innerHTML = `✅ <strong>Ready!</strong> ${n} track${n === 1 ? '' : 's'} captured — rename tracks below or tap <strong>💾 Save</strong>.`;
                 }
             } else if (supportsDisplayCapture) {
-                guidedStepBanner.innerHTML = '<span class="guided-steps-flow"><span class="guided-step-item">✨ <strong>Step 1:</strong> Tap <strong>Record</strong> (or <strong>Open Audio</strong>)</span><span class="guided-step-sep" aria-hidden="true">→</span><span class="guided-step-item"><strong>Step 2:</strong> Choose what to share</span><span class="guided-step-sep" aria-hidden="true">→</span><span class="guided-step-item"><strong>Step 3:</strong> Navigate back to <strong>MP3aud.io</strong></span></span>';
+                guidedStepBanner.innerHTML = '<span class="guided-steps-flow"><span class="guided-step-item">✨ <strong>Step 1:</strong> Tap <strong>Record</strong> (or <strong>Open Audio</strong>)</span><span class="guided-step-sep" aria-hidden="true">→</span><span class="guided-step-item"><strong>Step 2:</strong> Pick your audio tab &amp; click <strong>Share</strong></span></span>';
             } else {
                 guidedStepBanner.innerHTML = '<span class="guided-steps-flow"><span class="guided-step-item">✨ <strong>Step 1:</strong> Tap <strong>Record</strong> (or <strong>Open Audio</strong>)</span><span class="guided-step-sep" aria-hidden="true">→</span><span class="guided-step-item"><strong>Step 2:</strong> Allow microphone access</span><span class="guided-step-sep" aria-hidden="true">→</span><span class="guided-step-item"><strong>Step 3:</strong> Tap <strong>Stop</strong> &amp; save your MP3</span></span>';
             }
@@ -1134,15 +1143,21 @@
                 userHasZoomed = false;
                 engine.startRecording(appendMode);
                 trackEvent('record_started', { source: 'tab', marathon: isTrackByTrackFlushActive() });
-                showToast('Recording live! Play music in your shared tab.', 'success');
+                if (engine.recordState === 'recording') {
+                    showToast('🔴 Recording live!', 'success');
+                }
             } catch (err) {
                 if (err && err.name === 'NotAllowedError') {
                     trackEvent('record_permission_denied', { source: 'tab', reason: 'cancelled' });
                     showToast('Screen/tab audio permission was cancelled.', 'info');
                 } else if (err && err.code === 'NO_AUDIO_TRACK') {
                     trackEvent('record_permission_denied', { source: 'tab', reason: 'no_audio_track' });
-                    showToast(err.message, 'error');
-                    openModal('howToRecordModal');
+                    showToast(err.message, 'error', 6500);
+                    if (guidedStepBanner) {
+                        guidedStepBanner.innerHTML = '⚠️ <strong>No tab audio shared:</strong> Make sure <strong>"Share tab audio"</strong> is checked at the bottom of the picker. <button type="button" id="retryTabShareInlineBtn" class="tool-chip-btn" style="margin-left:6px;">🔄 Try Again</button>';
+                        const retryBtn = document.getElementById('retryTabShareInlineBtn');
+                        if (retryBtn) retryBtn.addEventListener('click', handleCaptureTabClick);
+                    }
                 } else {
                     trackEvent('record_permission_denied', { source: 'tab', reason: 'error' });
                     showToast((err && err.message) || 'Could not start tab/system audio capture.', 'error');
@@ -3510,7 +3525,7 @@
 
             engine.updateSettings({
                 liveAutoSplit: liveAutoSplitToggle ? liveAutoSplitToggle.checked : true,
-                soundActivated: soundActivatedToggle ? soundActivatedToggle.checked : false,
+                soundActivated: soundActivatedToggle ? soundActivatedToggle.checked : true,
                 autoTrimSilence: autoTrimSilenceToggle ? autoTrimSilenceToggle.checked : true,
                 flushToDiskMode: isTrackByTrackFlushActive(),
                 autoRamOffloadEnabled: isAutoOpfsOffloadActive(),

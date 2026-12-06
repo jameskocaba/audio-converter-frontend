@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mp3audio-studio-v20261206_05';
+const CACHE_NAME = 'mp3audio-studio-v20261206_07';
 const STATIC_ASSETS = [
     '/',
     '/index.html',

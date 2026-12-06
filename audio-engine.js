@@ -105,7 +105,7 @@
             this.recordState = 'idle'; // 'idle' | 'armed' | 'recording' | 'paused'
             this.settings = {
                 liveAutoSplit: true,
-                soundActivated: false,
+                soundActivated: true,
                 thresholdDb: -42,
                 minSilenceSec: 1.5,
                 minTrackSec: 10,
@@ -201,8 +201,25 @@
 
             this.disconnectSource();
 
+            let captureCtrl = null;
+            if (typeof global.CaptureController === 'function') {
+                try {
+                    captureCtrl = new global.CaptureController();
+                    if (typeof captureCtrl.setFocusBehavior === 'function') {
+                        captureCtrl.setFocusBehavior('no-focus-change');
+                    }
+                } catch (_) {
+                    captureCtrl = null;
+                }
+            }
+
             const primaryConstraints = {
-                video: { width: { ideal: 64 }, height: { ideal: 64 }, frameRate: { ideal: 1 } },
+                video: {
+                    displaySurface: 'browser',
+                    width: { ideal: 64 },
+                    height: { ideal: 64 },
+                    frameRate: { ideal: 1 }
+                },
                 audio: {
                     echoCancellation: false,
                     noiseSuppression: false,
@@ -211,13 +228,21 @@
                     sampleRate: 48000,
                     suppressLocalAudioPlayback: false
                 },
-                systemAudio: 'include',
-                selfBrowserSurface: 'exclude'
+                preferCurrentTab: false,
+                selfBrowserSurface: 'exclude',
+                surfaceSwitching: 'include',
+                systemAudio: 'include'
             };
+            if (captureCtrl) {
+                primaryConstraints.controller = captureCtrl;
+            }
 
             let stream;
             try {
                 stream = await navigator.mediaDevices.getDisplayMedia(primaryConstraints);
+                if (captureCtrl && typeof captureCtrl.setFocusBehavior === 'function') {
+                    try { captureCtrl.setFocusBehavior('no-focus-change'); } catch (_) { }
+                }
             } catch (err) {
                 if (err && (err.name === 'TypeError' || err.name === 'OverconstrainedError')) {
                     stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
