@@ -17,6 +17,10 @@
         const isMobileUa = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
         const supportsDisplayCapture = !isMobileUa && Boolean(navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === 'function');
         const supportsFolderPicker = !isMobileUa && ExportEngine.supportsDirectoryPicker();
+        const supportsOpfsOffload = typeof ExportEngine.supportsOpfs === 'function' && ExportEngine.supportsOpfs();
+        const OPFS_OFFLOAD_TRIGGER_BYTES = 250 * 1024 * 1024; // ~250 MB (~22 min @ 48 kHz stereo)
+        const OPFS_OFFLOAD_TARGET_BYTES = 160 * 1024 * 1024;  // Compact down below ~160 MB
+        const opfsSessionPrefix = `s${Date.now().toString(36)}_`;
 
         // --- DOM Elements ---
         const brandHomeLink = document.getElementById('brandHomeLink');
@@ -181,6 +185,9 @@
         let playingDiskTrackId = null;
         let warnedHighRamWithoutFolder = false;
         let lastRamCheckMs = 0;
+        let opfsDisabledByQuota = false;
+        let opfsOffloadNotified = false;
+        let isOpfsOffloading = false;
         const usedSavedFilenames = new Set();
         const inFlightIdentifyPromises = new Map();
         const trackCoverUrlCache = new WeakMap();
@@ -496,10 +503,111 @@
             } catch (_) { }
         }
 
+        function isAutoOpfsOffloadActive() {
+            return Boolean(supportsOpfsOffload && !opfsDisabledByQuota && !isTrackByTrackFlushActive());
+        }
+
+        async function cleanupSessionOpfsFiles() {
+            if (!supportsOpfsOffload || typeof ExportEngine.opfsClearScratch !== 'function') return;
+            await ExportEngine.opfsClearScratch(opfsSessionPrefix);
+        }
+
+        async function getTrackExportBlob(track, meta, onProgress = null) {
+            if (track && track.offloadedToOpfs && track.opfsKey && typeof ExportEngine.opfsReadFile === 'function') {
+                if (typeof onProgress === 'function') onProgress(50);
+                const file = await ExportEngine.opfsReadFile(track.opfsKey);
+                const ext = (track.opfsExt || 'mp3').toLowerCase();
+                let blob = file;
+                if (ext === 'mp3' && typeof ExportEngine.restampMp3BlobId3Tags === 'function') {
+                    blob = await ExportEngine.restampMp3BlobId3Tags(file, meta);
+                }
+                if (typeof onProgress === 'function') onProgress(100);
+                return { ext, blob };
+            }
+            return await encodeTrackToBlob(track.startSample, track.endSample, meta, onProgress);
+        }
+
+        function maybeOffloadRamToOpfs() {
+            if (isOpfsOffloading || !isAutoOpfsOffloadActive()) return;
+            if (engine.getRamUsageBytes() < OPFS_OFFLOAD_TRIGGER_BYTES) return;
+            isOpfsOffloading = true;
+            autoSaveQueue = autoSaveQueue.then(async () => {
+                try {
+                    while (isAutoOpfsOffloadActive() && engine.getRamUsageBytes() > OPFS_OFFLOAD_TARGET_BYTES) {
+                        const oldest = (engine.tracks || []).find(t => !t.flushed && !t.evictedFromRam && !t.saving);
+                        if (!oldest) break;
+
+                        if (inFlightIdentifyPromises.has(oldest.id)) {
+                            await waitForTrackAutoTag(oldest.id, 18000);
+                        }
+                        const liveTrk = (engine.tracks || []).find(t => t.id === oldest.id);
+                        if (!liveTrk || liveTrk.flushed || liveTrk.evictedFromRam || liveTrk.saving) continue;
+
+                        if (evaluateCommercialFilterForTrack(liveTrk)) {
+                            engine.markTrackFlushedAndCompact(liveTrk.id, { filename: '', method: 'skipped-ad', byteSize: 0 });
+                            renderTracksList();
+                            continue;
+                        }
+
+                        if (liveTrk.endSample <= liveTrk.startSample || !engine.hasAudibleAudio(liveTrk.startSample, liveTrk.endSample)) {
+                            engine.markTrackFlushedAndCompact(liveTrk.id, { filename: '', method: 'skipped-ad', byteSize: 0 });
+                            renderTracksList();
+                            continue;
+                        }
+
+                        liveTrk.saving = true;
+                        renderTracksList();
+                        try {
+                            const total = Math.max(liveTrk.index + 1, engine.tracks.length);
+                            const meta = buildTrackExportMeta(liveTrk, liveTrk.index, total);
+                            const { ext, blob } = await encodeTrackToBlob(liveTrk.startSample, liveTrk.endSample, meta);
+                            const key = `${opfsSessionPrefix}${liveTrk.id}.${ext}`;
+                            const storedKey = await ExportEngine.opfsWriteBlob(key, blob);
+                            if (engine.getFlushedTrackCount() >= 25 && liveTrk.coverBytes) {
+                                liveTrk.coverBytes = null;
+                            }
+                            const res = engine.markTrackFlushedAndCompact(liveTrk.id, {
+                                method: 'opfs',
+                                saved: false,
+                                opfsKey: storedKey,
+                                opfsExt: ext,
+                                byteSize: blob ? blob.size : 0
+                            });
+                            renderTracksList();
+                            if (!opfsOffloadNotified && res.freedBytes > 0) {
+                                opfsOffloadNotified = true;
+                                trackEvent('opfs_ram_offload_active', { freed_mb: Math.round(res.freedBytes / (1024 * 1024)) });
+                                showToast('⚡ Auto-offloading older tracks to local browser cache to keep RAM low — all tracks stay playable & ready to save.', 'info', 6000);
+                            }
+                        } catch (err) {
+                            liveTrk.saving = false;
+                            renderTracksList();
+                            const isQuota = err && (err.name === 'QuotaExceededError' || /quota|space|storage/i.test(String(err.message || '')));
+                            opfsDisabledByQuota = true;
+                            syncSettingsToEngine();
+                            showToast(
+                                isQuota
+                                    ? '⚡ Browser cache quota reached — connect a Save Folder (top right) or stop & save soon.'
+                                    : '⚡ Auto RAM cache unavailable — connect a Save Folder (top right) for long recordings.',
+                                'warning',
+                                6500
+                            );
+                            break;
+                        }
+                    }
+                } finally {
+                    isOpfsOffloading = false;
+                }
+            });
+        }
+
         function checkHighRamWarning(nowMs = Date.now()) {
             if (engine.recordState !== 'recording') return;
             if (nowMs - lastRamCheckMs <= 5000) return;
             lastRamCheckMs = nowMs;
+            if (isAutoOpfsOffloadActive() && engine.getRamUsageBytes() >= OPFS_OFFLOAD_TRIGGER_BYTES) {
+                maybeOffloadRamToOpfs();
+            }
             if (!isTrackByTrackFlushActive() && !warnedHighRamWithoutFolder && engine.getRamUsageBytes() > 350 * 1024 * 1024) {
                 warnedHighRamWithoutFolder = true;
                 showToast(
@@ -571,12 +679,15 @@
             stopDiskPlayback(true);
             engine.stopPlayback(true);
 
-            if (!dirHandle || !track.savedFilename || typeof ExportEngine.readFileFromDirectory !== 'function') {
+            const isOpfs = Boolean(track.offloadedToOpfs && track.opfsKey && typeof ExportEngine.opfsReadFile === 'function');
+            if (!isOpfs && (!dirHandle || !track.savedFilename || typeof ExportEngine.readFileFromDirectory !== 'function')) {
                 showToast(`"${track.savedFilename || track.title}" was already saved to your downloads/folder.`, 'info');
                 return;
             }
             try {
-                const file = await ExportEngine.readFileFromDirectory(dirHandle, track.savedFilename);
+                const file = isOpfs
+                    ? await ExportEngine.opfsReadFile(track.opfsKey)
+                    : await ExportEngine.readFileFromDirectory(dirHandle, track.savedFilename);
                 diskAudioUrl = URL.createObjectURL(file);
                 const audio = new Audio(diskAudioUrl);
                 audio.volume = Math.max(0, Math.min(1, engine.playbackVolume));
@@ -585,14 +696,14 @@
                 audio.addEventListener('ended', () => stopDiskPlayback(false));
                 audio.addEventListener('error', () => {
                     stopDiskPlayback(false);
-                    showToast(`Could not play "${track.savedFilename}" from folder.`, 'error');
+                    showToast(`Could not play "${track.savedFilename || track.title}".`, 'error');
                 });
                 await audio.play();
                 renderTracksList();
                 updateUiState();
             } catch (err) {
                 stopDiskPlayback(false);
-                showToast(`Could not open "${track.savedFilename}" from folder: ${(err && err.message) || 'File moved'}`, 'info');
+                showToast(`Could not open "${track.savedFilename || track.title}": ${(err && err.message) || 'File unavailable'}`, 'info');
             }
         }
 
@@ -749,8 +860,10 @@
                     if (!wasActiveRec && engine.length === 0 && engine.tracks.length === 0) {
                         usedSavedFilenames.clear();
                         warnedHighRamWithoutFolder = false;
+                        opfsOffloadNotified = false;
                         visibleFlushedLimit = TRACKS_WINDOW_STEP;
                         clearAutoFilledSessionMeta();
+                        cleanupSessionOpfsFiles();
                     }
                 } else if (state === 'idle') {
                     if (noSoundDetected) {
@@ -837,6 +950,8 @@
                     if (!latest.flushed && !latest.saving) {
                         queueLiveAutoSaveTrack(latest);
                     }
+                } else if (isAutoOpfsOffloadActive() && engine.getRamUsageBytes() >= OPFS_OFFLOAD_TRIGGER_BYTES) {
+                    maybeOffloadRamToOpfs();
                 }
             },
             onBufferEvicted: ({ evictedSamples }) => {
@@ -947,11 +1062,14 @@
                 guidedStepBanner.innerHTML = '⚠️ <strong>No sound detected:</strong> An MP3 was not generated because no sound was detected. Check that audio is playing and try recording again.';
             } else if (engine.length > 0 || engine.tracks.length > 0) {
                 const n = engine.tracks.length;
-                const flushedCount = engine.getFlushedTrackCount();
-                if (flushedCount > 0 && engine.length === 0) {
-                    guidedStepBanner.innerHTML = `✅ <strong>All ${flushedCount} track${flushedCount === 1 ? '' : 's'} flushed to disk!</strong> Browser storage &amp; RAM freed.`;
-                } else if (flushedCount > 0) {
-                    guidedStepBanner.innerHTML = `✅ <strong>Ready!</strong> ${n} track${n === 1 ? '' : 's'} (${flushedCount} already flushed to disk) — save remaining below.`;
+                const opfsCount = engine.getOpfsOffloadedCount();
+                const flushedDiskCount = Math.max(0, engine.getFlushedTrackCount() - opfsCount);
+                if (flushedDiskCount > 0 && engine.length === 0 && opfsCount === 0) {
+                    guidedStepBanner.innerHTML = `✅ <strong>All ${flushedDiskCount} track${flushedDiskCount === 1 ? '' : 's'} flushed to disk!</strong> Browser storage &amp; RAM freed.`;
+                } else if (opfsCount > 0) {
+                    guidedStepBanner.innerHTML = `✅ <strong>Ready!</strong> ${n} track${n === 1 ? '' : 's'} (${opfsCount} cached to keep RAM low) — rename below or tap <strong>💾 Save</strong>.`;
+                } else if (flushedDiskCount > 0) {
+                    guidedStepBanner.innerHTML = `✅ <strong>Ready!</strong> ${n} track${n === 1 ? '' : 's'} (${flushedDiskCount} already flushed to disk) — save remaining below.`;
                 } else {
                     guidedStepBanner.innerHTML = `✅ <strong>Ready!</strong> ${n} track${n === 1 ? '' : 's'} captured — rename tracks below or tap <strong>💾 Save</strong>.`;
                 }
@@ -1335,6 +1453,8 @@
                 lastRecordingNoSound = false;
                 showToast(`Loading ${file.name}...`, 'info');
                 const info = await engine.importAudioFile(file);
+                cleanupSessionOpfsFiles();
+                opfsOffloadNotified = false;
                 clearAutoFilledSessionMeta();
                 if (albumArtistMetaInput && info.artist && !albumArtistMetaInput.value) {
                     albumArtistMetaInput.value = info.artist;
@@ -1371,8 +1491,11 @@
                         : `📁 Connected folder "${res.name}"`,
                     'success'
                 );
-                // If connected mid-recording, immediately save & flush any already-completed tracks
+                // If connected mid-recording, immediately save & flush any already-completed or OPFS-cached tracks
                 if (flushActive && (engine.recordState === 'recording' || engine.recordState === 'paused')) {
+                    engine.getOpfsOffloadedTracks().forEach(t => {
+                        if (!t.saved && !t.saving && !t.skippedAd) queueLiveAutoSaveTrack(t);
+                    });
                     engine.getUnflushedTracks().forEach(t => {
                         if (!t.saving) queueLiveAutoSaveTrack(t);
                     });
@@ -1419,7 +1542,8 @@
         }
 
         function queueLiveAutoSaveTrack(track) {
-            if (!track || track.flushed || track.evictedFromRam || track.saving) return;
+            const isOpfsCached = Boolean(track && track.offloadedToOpfs && track.opfsKey);
+            if (!track || (!isOpfsCached && (track.flushed || track.evictedFromRam)) || track.saving) return;
             const useDirectory = Boolean(dirHandle);
             const useDownloadFallback = !useDirectory && !supportsFolderPicker && !isMobileUa && Boolean(autoSaveLiveToggle && autoSaveLiveToggle.checked);
             if (!useDirectory && !useDownloadFallback) return;
@@ -1427,25 +1551,29 @@
             track.saving = true;
             renderTracksList();
             autoSaveQueue = autoSaveQueue.then(async () => {
-                if (track.flushed || track.evictedFromRam) {
-                    track.saving = false;
+                const liveTrk = engine.tracks.find(t => t.id === track.id) || track;
+                const liveIsOpfs = Boolean(liveTrk && liveTrk.offloadedToOpfs && liveTrk.opfsKey);
+                if (!liveIsOpfs && (liveTrk.flushed || liveTrk.evictedFromRam)) {
+                    liveTrk.saving = false;
                     return;
                 }
                 try {
-                    const liveTrk = engine.tracks.find(t => t.id === track.id) || track;
-                    if (liveTrk.flushed || liveTrk.evictedFromRam || liveTrk.endSample <= liveTrk.startSample) {
+                    if (!liveIsOpfs && liveTrk.endSample <= liveTrk.startSample) {
                         liveTrk.saving = false;
                         return;
                     }
-                    if (!engine.hasAudibleAudio(liveTrk.startSample, liveTrk.endSample)) {
+                    if (!liveIsOpfs && !engine.hasAudibleAudio(liveTrk.startSample, liveTrk.endSample)) {
                         liveTrk.saving = false;
                         renderTracksList();
                         showToast(NO_SOUND_MP3_MSG, 'warning', 6000);
                         return;
                     }
+                    if (inFlightIdentifyPromises.has(liveTrk.id)) {
+                        await waitForTrackAutoTag(liveTrk.id, 18000);
+                    }
                     const total = Math.max(liveTrk.index + 1, engine.tracks.length);
                     const meta = buildTrackExportMeta(liveTrk, liveTrk.index, total);
-                    const { ext, blob } = await encodeTrackToBlob(liveTrk.startSample, liveTrk.endSample, meta);
+                    const { ext, blob } = await getTrackExportBlob(liveTrk, meta);
                     const rawFilename = ExportEngine.buildTrackFilename(meta, liveTrk.index, total, ext);
                     const filename = allocateUniqueFilename(rawFilename);
 
@@ -1457,6 +1585,22 @@
                     } else {
                         ExportEngine.triggerAnchorDownload(blob, filename);
                         method = 'download';
+                    }
+
+                    if (liveIsOpfs) {
+                        const oldKey = liveTrk.opfsKey;
+                        liveTrk.offloadedToOpfs = false;
+                        liveTrk.opfsKey = '';
+                        liveTrk.saving = false;
+                        liveTrk.saved = true;
+                        liveTrk.savedFilename = savedName;
+                        liveTrk.savedMethod = method;
+                        ExportEngine.opfsDeleteFile(oldKey);
+                        renderTracksList();
+                        const presetMeta = getSelectedPreset();
+                        trackEvent('export_completed', { format: presetMeta.fmt, bitrate: presetMeta.kbps, track_count: 1, method: 'auto_live' });
+                        showToast(`💾 Flushed "${savedName}" from cache to folder`, 'success');
+                        return;
                     }
 
                     const shouldFlushRam = Boolean(flushOnSaveToggle && flushOnSaveToggle.checked);
@@ -1505,12 +1649,13 @@
             if (isExporting) return;
             const track = engine.tracks[trackIdx];
             if (!track) return;
-            if (track.flushed || track.evictedFromRam) {
+            const isOpfsCached = Boolean(track.offloadedToOpfs && track.opfsKey);
+            if (!isOpfsCached && (track.flushed || track.evictedFromRam)) {
                 showToast(`"${track.savedFilename || track.title}" is already saved to disk.`, 'info');
                 return;
             }
-            if (engine.length === 0) return;
-            if (!engine.hasAudibleAudio(track.startSample, track.endSample)) {
+            if (!isOpfsCached && engine.length === 0) return;
+            if (!isOpfsCached && !engine.hasAudibleAudio(track.startSample, track.endSample)) {
                 showToast(NO_SOUND_MP3_MSG, 'warning', 6000);
                 return;
             }
@@ -1522,12 +1667,12 @@
             const latestTrack = engine.tracks[trackIdx] || track;
             latestTrack.saving = true;
             renderTracksList();
-            setExportProgress(true, `Encoding ${latestTrack.title}...`, 5);
+            setExportProgress(true, isOpfsCached ? `Preparing ${latestTrack.title}...` : `Encoding ${latestTrack.title}...`, 5);
             try {
                 const total = engine.tracks.length;
                 const meta = buildTrackExportMeta(latestTrack, trackIdx, total);
-                const { ext, blob } = await encodeTrackToBlob(latestTrack.startSample, latestTrack.endSample, meta, (pct) => {
-                    setExportProgress(true, `Encoding ${latestTrack.title}... ${pct}%`, pct);
+                const { ext, blob } = await getTrackExportBlob(latestTrack, meta, (pct) => {
+                    setExportProgress(true, `${isOpfsCached ? 'Preparing' : 'Encoding'} ${latestTrack.title}... ${pct}%`, pct);
                 });
                 const filename = ExportEngine.buildTrackFilename(meta, trackIdx, total, ext);
                 const res = useNativeShare
@@ -1536,6 +1681,7 @@
                 latestTrack.saving = false;
                 if (res.method !== 'cancelled') {
                     latestTrack.saved = true;
+                    latestTrack.savedFilename = res.filename || filename;
                     const presetMeta = getSelectedPreset();
                     trackEvent('export_completed', { format: presetMeta.fmt, bitrate: presetMeta.kbps, track_count: 1, method: res.method || 'single' });
                     showToast(`💾 ${res.method === 'share' ? 'Shared' : 'Saved'} ${res.filename}`, 'success');
@@ -1585,18 +1731,22 @@
 
         async function exportAllTracksToHardDrive() {
             if (isExporting) return;
-            const flushedCount = engine.getFlushedTrackCount();
+            const opfsTracks = engine.getOpfsOffloadedTracks();
+            const flushedDiskCount = (engine.tracks || []).filter(t => t.flushed && !t.offloadedToOpfs).length;
             const unflushed = engine.getUnflushedTracks();
 
-            if (engine.length === 0) {
-                if (flushedCount > 0) {
-                    showToast(`✅ All ${flushedCount} track${flushedCount === 1 ? '' : 's'} are already saved to disk!`, 'success');
+            if (engine.length === 0 && opfsTracks.length === 0) {
+                if (flushedDiskCount > 0) {
+                    showToast(`✅ All ${flushedDiskCount} track${flushedDiskCount === 1 ? '' : 's'} are already saved to disk!`, 'success');
                 }
                 return;
             }
 
-            const rawTracks = unflushed.length > 0
-                ? unflushed
+            const combinedCandidates = (engine.tracks || []).filter(t =>
+                (!t.flushed) || (t.offloadedToOpfs && t.opfsKey)
+            );
+            const rawTracks = combinedCandidates.length > 0
+                ? combinedCandidates
                 : [{ id: 'trk_full', index: engine.tracks.length, title: 'Recording 01', artist: '', startSample: 0, endSample: engine.length }];
             const pendingFilterTagIds = isCommercialFilterEnabled()
                 ? rawTracks.filter(t => inFlightIdentifyPromises.has(t.id)).map(t => t.id)
@@ -1605,7 +1755,7 @@
                 setExportProgress(true, `Checking ${pendingFilterTagIds.length} song${pendingFilterTagIds.length === 1 ? '' : 's'} with AcoustID...`, 2);
                 await Promise.all(pendingFilterTagIds.map(id => waitForTrackAutoTag(id, 12000)));
             }
-            rawTracks.forEach(t => evaluateCommercialFilterForTrack(t));
+            rawTracks.forEach(t => { if (!t.offloadedToOpfs) evaluateCommercialFilterForTrack(t); });
             const nonSkippedTracks = rawTracks.filter(t => !t.skippedAd);
             const skippedAdCount = rawTracks.length - nonSkippedTracks.length;
             if (nonSkippedTracks.length === 0 && skippedAdCount > 0) {
@@ -1614,7 +1764,7 @@
                 renderTracksList();
                 return;
             }
-            const tracks = nonSkippedTracks.filter(t => engine.hasAudibleAudio(t.startSample, t.endSample));
+            const tracks = nonSkippedTracks.filter(t => (t.offloadedToOpfs && t.opfsKey) || engine.hasAudibleAudio(t.startSample, t.endSample));
             const skippedSilentCount = nonSkippedTracks.length - tracks.length;
             if (tracks.length === 0) {
                 showToast(NO_SOUND_MP3_MSG, 'warning', 6000);
@@ -1653,9 +1803,9 @@
                     trk.saving = true;
                     renderTracksList();
                     const meta = buildTrackExportMeta(trk, trkNumIdx, totalSessionTracks);
-                    const { ext, blob } = await encodeTrackToBlob(trk.startSample, trk.endSample, meta, (pct) => {
+                    const { ext, blob } = await getTrackExportBlob(trk, meta, (pct) => {
                         const overall = Math.round(((i + pct / 100) / tracks.length) * 100);
-                        setExportProgress(true, `Encoding track ${i + 1}/${tracks.length}: ${meta.title} (${pct}%)`, overall);
+                        setExportProgress(true, `${trk.offloadedToOpfs ? 'Preparing' : 'Encoding'} track ${i + 1}/${tracks.length}: ${meta.title} (${pct}%)`, overall);
                     });
                     const filename = allocateUniqueFilename(ExportEngine.buildTrackFilename(meta, trkNumIdx, totalSessionTracks, ext));
 
@@ -1664,6 +1814,12 @@
                         trk.saved = true;
                         trk.savedFilename = savedName;
                         trk.savedMethod = 'directory';
+                        if (trk.offloadedToOpfs && trk.opfsKey) {
+                            const oldKey = trk.opfsKey;
+                            trk.offloadedToOpfs = false;
+                            trk.opfsKey = '';
+                            ExportEngine.opfsDeleteFile(oldKey);
+                        }
                         savedCount++;
                     } else {
                         const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -1706,14 +1862,16 @@
         function renderTracksList() {
             if (!tracksList || !trackCountBadge) return;
             const tracks = engine.tracks || [];
-            const flushedCount = engine.getFlushedTrackCount();
-            const skippedUnflushedCount = tracks.filter(t => !t.flushed && t.skippedAd).length;
-            const skippedFlushedCount = tracks.filter(t => t.flushed && t.savedMethod === 'skipped-ad').length;
-            const totalSkippedCount = skippedUnflushedCount + skippedFlushedCount;
-            const unflushedCount = tracks.length - flushedCount;
-            const exportableCount = Math.max(0, unflushedCount - skippedUnflushedCount);
+            const opfsCount = engine.getOpfsOffloadedCount();
+            const flushedDiskCount = tracks.filter(t => t.flushed && !t.offloadedToOpfs).length;
+            const skippedLiveOrOpfsCount = tracks.filter(t => (!t.flushed || t.offloadedToOpfs) && t.skippedAd).length;
+            const skippedFlushedCount = tracks.filter(t => t.flushed && !t.offloadedToOpfs && t.savedMethod === 'skipped-ad').length;
+            const totalSkippedCount = skippedLiveOrOpfsCount + skippedFlushedCount;
+            const exportPoolCount = tracks.length - flushedDiskCount;
+            const exportableCount = Math.max(0, exportPoolCount - skippedLiveOrOpfsCount);
             const badgeParts = [];
-            if (flushedCount > 0) badgeParts.push(`${flushedCount - skippedFlushedCount} Flushed`);
+            if (flushedDiskCount - skippedFlushedCount > 0) badgeParts.push(`${flushedDiskCount - skippedFlushedCount} Flushed`);
+            if (opfsCount > 0) badgeParts.push(`${opfsCount} Cached`);
             if (totalSkippedCount > 0) badgeParts.push(`${totalSkippedCount} Skipped`);
             trackCountBadge.textContent = badgeParts.length > 0
                 ? `${tracks.length} Track${tracks.length === 1 ? '' : 's'} (${badgeParts.join(' • ')})`
@@ -1721,15 +1879,15 @@
 
             if (exportAllLabel) {
                 const targetNoun = supportsFolderPicker ? 'Hard Drive' : 'Device';
-                if (tracks.length > 0 && unflushedCount === 0) {
+                if (tracks.length > 0 && exportPoolCount === 0) {
                     const savedOnDisk = Math.max(0, tracks.length - skippedFlushedCount);
                     exportAllLabel.textContent = `All ${savedOnDisk} Saved to Disk ✓`;
                 } else if (exportableCount > 1) {
-                    exportAllLabel.textContent = (flushedCount > 0 || skippedUnflushedCount > 0)
+                    exportAllLabel.textContent = (flushedDiskCount > 0 || skippedLiveOrOpfsCount > 0)
                         ? `Save ${exportableCount} Track${exportableCount === 1 ? '' : 's'} to ${targetNoun}`
                         : `Save All ${exportableCount} Tracks to ${targetNoun}`;
-                } else if (exportableCount === 0 && skippedUnflushedCount > 0) {
-                    exportAllLabel.textContent = `All ${skippedUnflushedCount} Flagged as Skipped`;
+                } else if (exportableCount === 0 && skippedLiveOrOpfsCount > 0) {
+                    exportAllLabel.textContent = `All ${skippedLiveOrOpfsCount} Flagged as Skipped`;
                 } else {
                     exportAllLabel.textContent = `Save Track to ${targetNoun}`;
                 }
@@ -1814,6 +1972,8 @@
             tracks.forEach((trk, idx) => {
                 if (hiddenSet && hiddenSet.has(idx)) return;
                 const isFlushed = Boolean(trk.flushed);
+                const isOpfsCached = Boolean(trk.offloadedToOpfs && trk.opfsKey);
+                const isDiskFlushed = isFlushed && !isOpfsCached;
                 const sr = Math.max(1, engine.sampleRate);
                 const durSec = isFlushed && Number.isFinite(trk.durationSec)
                     ? Math.max(0, trk.durationSec)
@@ -1864,7 +2024,7 @@
                 titleInput.value = trk.title || `Track ${idx + 1}`;
                 titleInput.placeholder = 'Track Title';
                 titleInput.setAttribute('aria-label', `Track ${idx + 1} title`);
-                if (isFlushed) {
+                if (isDiskFlushed) {
                     titleInput.readOnly = true;
                     titleInput.title = trk.savedFilename ? `Flushed to disk: ${trk.savedFilename}` : 'Flushed to disk';
                 } else {
@@ -1880,7 +2040,7 @@
                 artistInput.value = trk.artist || '';
                 artistInput.placeholder = albumArtistMetaInput && albumArtistMetaInput.value ? albumArtistMetaInput.value : 'Artist (optional)';
                 artistInput.setAttribute('aria-label', `Track ${idx + 1} artist`);
-                if (isFlushed) {
+                if (isDiskFlushed) {
                     artistInput.readOnly = true;
                 } else {
                     artistInput.addEventListener('input', () => {
@@ -1896,9 +2056,11 @@
                 playTrkBtn.type = 'button';
                 playTrkBtn.className = 'row-icon-btn';
                 if (isFlushed) {
-                    const canPlayFromFolder = Boolean(dirHandle && trk.savedFilename && trk.savedMethod === 'directory');
-                    playTrkBtn.title = canPlayFromFolder ? `Play "${trk.savedFilename}" from folder` : 'Already downloaded to your device';
-                    playTrkBtn.disabled = !canPlayFromFolder;
+                    const canPlay = isOpfsCached || Boolean(dirHandle && trk.savedFilename && trk.savedMethod === 'directory');
+                    playTrkBtn.title = isOpfsCached
+                        ? 'Play cached track'
+                        : (canPlay ? `Play "${trk.savedFilename}" from folder` : 'Already downloaded to your device');
+                    playTrkBtn.disabled = !canPlay;
                     playTrkBtn.textContent = isPlayingThisDisk ? '⏹ Stop' : '▶ Play';
                     playTrkBtn.addEventListener('click', () => playFlushedTrackFromDisk(trk));
                 } else {
@@ -1912,12 +2074,12 @@
 
                 const saveTrkBtn = document.createElement('button');
                 saveTrkBtn.type = 'button';
-                if (isFlushed && trk.savedMethod === 'skipped-ad') {
+                if (isDiskFlushed && trk.savedMethod === 'skipped-ad') {
                     saveTrkBtn.className = 'row-icon-btn';
                     saveTrkBtn.title = 'Automatically skipped by Commercial / Short-Clip Filter';
                     saveTrkBtn.disabled = true;
                     saveTrkBtn.textContent = '🔇 Skipped';
-                } else if (isFlushed) {
+                } else if (isDiskFlushed) {
                     saveTrkBtn.className = `row-icon-btn row-save-btn${trk.saved ? ' saved' : ''}`;
                     saveTrkBtn.title = trk.savedFilename ? `Flushed to disk: ${trk.savedFilename}` : 'Flushed to disk';
                     saveTrkBtn.disabled = true;
@@ -1945,7 +2107,7 @@
                 actions.appendChild(playTrkBtn);
                 actions.appendChild(saveTrkBtn);
 
-                if (showMobileShare && !isFlushed) {
+                if (showMobileShare && !isDiskFlushed) {
                     const shareBtn = document.createElement('button');
                     shareBtn.type = 'button';
                     shareBtn.className = 'row-icon-btn';
@@ -1973,7 +2135,13 @@
                 timeMeta.textContent = `${startStr}–${endStr} (${durStr})`;
                 metaGroup.appendChild(timeMeta);
 
-                if (isFlushed) {
+                if (isOpfsCached) {
+                    const opfsPill = document.createElement('span');
+                    opfsPill.className = 'track-tag-pill is-flushed';
+                    opfsPill.textContent = trk.saved ? '💾 Saved • RAM Freed' : '⚡ RAM Freed • Ready to Save';
+                    opfsPill.title = 'Automatically offloaded to temporary browser cache so RAM stays low — click Save to export to your device';
+                    metaGroup.appendChild(opfsPill);
+                } else if (isDiskFlushed) {
                     const flushedPill = document.createElement('span');
                     if (trk.savedMethod === 'skipped-ad') {
                         flushedPill.className = 'track-tag-pill is-skipped-ad';
@@ -1985,7 +2153,8 @@
                         flushedPill.title = trk.savedFilename ? `Saved as ${trk.savedFilename} (PCM evicted from browser RAM)` : 'PCM evicted from browser RAM';
                     }
                     metaGroup.appendChild(flushedPill);
-                } else if (trk.skippedAd) {
+                }
+                if (!isDiskFlushed && trk.skippedAd) {
                     const skipPill = document.createElement('span');
                     skipPill.className = 'track-tag-pill is-skipped-ad';
                     skipPill.textContent = trk.skipReason === 'unrecognized'
@@ -2022,23 +2191,24 @@
                 const subTools = document.createElement('div');
                 subTools.className = 'track-sub-tools';
 
+                if (!isDiskFlushed && !trk.skippedAd) {
+                    const skipAdBtn = document.createElement('button');
+                    skipAdBtn.type = 'button';
+                    skipAdBtn.className = 'row-icon-btn';
+                    skipAdBtn.title = 'Skip this clip (commercial / bumper) when saving';
+                    skipAdBtn.setAttribute('aria-label', `Skip track ${idx + 1}`);
+                    skipAdBtn.textContent = '🔇';
+                    skipAdBtn.addEventListener('click', () => {
+                        trk.userForcedSkip = true;
+                        trk.userForcedKeep = false;
+                        trk.skippedAd = true;
+                        trk.skipReason = 'manual';
+                        renderTracksList();
+                    });
+                    subTools.appendChild(skipAdBtn);
+                }
+
                 if (!isFlushed) {
-                    if (!trk.skippedAd) {
-                        const skipAdBtn = document.createElement('button');
-                        skipAdBtn.type = 'button';
-                        skipAdBtn.className = 'row-icon-btn';
-                        skipAdBtn.title = 'Skip this clip (commercial / bumper) when saving';
-                        skipAdBtn.setAttribute('aria-label', `Skip track ${idx + 1}`);
-                        skipAdBtn.textContent = '🔇';
-                        skipAdBtn.addEventListener('click', () => {
-                            trk.userForcedSkip = true;
-                            trk.userForcedKeep = false;
-                            trk.skippedAd = true;
-                            trk.skipReason = 'manual';
-                            renderTracksList();
-                        });
-                        subTools.appendChild(skipAdBtn);
-                    }
 
                     const idBtn = document.createElement('button');
                     idBtn.type = 'button';
@@ -2077,9 +2247,12 @@
                     const rmBtn = document.createElement('button');
                     rmBtn.type = 'button';
                     rmBtn.className = 'row-icon-btn';
-                    rmBtn.title = isFlushed ? 'Remove from list (file stays on disk)' : 'Remove track';
+                    rmBtn.title = isDiskFlushed ? 'Remove from list (file stays on disk)' : 'Remove track';
                     rmBtn.textContent = '✕';
-                    rmBtn.addEventListener('click', () => engine.deleteTrackRegion(trk.id));
+                    rmBtn.addEventListener('click', () => {
+                        if (trk.opfsKey) ExportEngine.opfsDeleteFile(trk.opfsKey);
+                        engine.deleteTrackRegion(trk.id);
+                    });
                     subTools.appendChild(rmBtn);
                 }
 
@@ -2195,14 +2368,19 @@
             if (clearSessionBtn) clearSessionBtn.disabled = !(hasAudio || engine.tracks.length > 0);
             if (scanSplitNowBtn) scanSplitNowBtn.disabled = !hasAudio || !isIdle;
             if (quickAutoSplitBtn) quickAutoSplitBtn.disabled = !hasAudio || !isIdle;
-            if (exportAllBtn) exportAllBtn.disabled = !hasAudio || !isIdle;
+            const hasOpfsTracks = engine.getOpfsOffloadedCount() > 0;
+            if (exportAllBtn) exportAllBtn.disabled = (!hasAudio && !hasOpfsTracks) || !isIdle;
 
             if (lcdFormatInfo) {
                 const dur = formatTimecode(engine.getTotalDurationSeconds(), false);
-                const flushedCount = engine.getFlushedTrackCount();
+                const opfsCount = engine.getOpfsOffloadedCount();
+                const flushedDiskCount = Math.max(0, engine.getFlushedTrackCount() - opfsCount);
                 const ramStr = formatBytesCompact(engine.getRamUsageBytes());
-                if (flushedCount > 0 || (isTrackByTrackFlushActive() && !isIdle)) {
-                    lcdFormatInfo.textContent = `${(engine.sampleRate / 1000).toFixed(1)} kHz • Stereo • ${dur} • RAM ${ramStr}${flushedCount > 0 ? ` • ${flushedCount} Flushed` : ''}`;
+                if (flushedDiskCount > 0 || opfsCount > 0 || (isTrackByTrackFlushActive() && !isIdle)) {
+                    const parts = [`${(engine.sampleRate / 1000).toFixed(1)} kHz`, 'Stereo', dur, `RAM ${ramStr}`];
+                    if (flushedDiskCount > 0) parts.push(`${flushedDiskCount} Flushed`);
+                    if (opfsCount > 0) parts.push(`${opfsCount} Cached`);
+                    lcdFormatInfo.textContent = parts.join(' • ');
                 } else {
                     lcdFormatInfo.textContent = `${(engine.sampleRate / 1000).toFixed(1)} kHz • Stereo • ${dur}`;
                 }
@@ -3296,7 +3474,9 @@
             stopDiskPlayback(true);
             usedSavedFilenames.clear();
             warnedHighRamWithoutFolder = false;
+            opfsOffloadNotified = false;
             visibleFlushedLimit = TRACKS_WINDOW_STEP;
+            cleanupSessionOpfsFiles();
             engine.clearSession();
             showToast('Cleared waveform — click ↶ Undo to restore', 'info');
         });
@@ -3333,6 +3513,7 @@
                 soundActivated: soundActivatedToggle ? soundActivatedToggle.checked : false,
                 autoTrimSilence: autoTrimSilenceToggle ? autoTrimSilenceToggle.checked : true,
                 flushToDiskMode: isTrackByTrackFlushActive(),
+                autoRamOffloadEnabled: isAutoOpfsOffloadActive(),
                 maxSegmentSec: Math.max(60, maxSegmentMin * 60),
                 thresholdDb,
                 minSilenceSec,
@@ -3494,7 +3675,7 @@
             dismissShareBarBtn.addEventListener('click', () => postExportShareBar.classList.add('hidden'));
         }
 
-        // Prevent accidental tab close / refresh while recording or holding unsaved audio in RAM
+        // Prevent accidental tab close / refresh while recording or holding unsaved audio in RAM or OPFS cache
         window.addEventListener('beforeunload', (e) => {
             const isRecordingActive = engine.recordState === 'recording' || engine.recordState === 'armed' || engine.recordState === 'paused';
             const hasUnsavedInRam = engine.length > 0 && (
@@ -3502,7 +3683,8 @@
                     ? true
                     : engine.getUnflushedTracks().some(t => !t.saved && !t.skippedAd)
             );
-            if (isRecordingActive || hasUnsavedInRam) {
+            const hasUnsavedInOpfs = engine.getOpfsOffloadedTracks().some(t => !t.saved && !t.skippedAd);
+            if (isRecordingActive || hasUnsavedInRam || hasUnsavedInOpfs) {
                 e.preventDefault();
                 e.returnValue = '';
             }
@@ -3631,6 +3813,14 @@
                 showToast('🏷️ Drop or open any MP3/WAV/FLAC file to auto-tag Title, Artist, Album & Cover Art.', 'info', 5500);
             }
         } catch (_) { }
+
+        // Clean up only stale (>12h old) temporary OPFS RAM-cache files so other open tabs are never affected
+        if (supportsOpfsOffload && typeof ExportEngine.opfsClearStaleScratch === 'function') {
+            ExportEngine.opfsClearStaleScratch(12 * 60 * 60 * 1000).catch(() => { });
+        }
+        window.addEventListener('pagehide', () => {
+            cleanupSessionOpfsFiles();
+        });
 
         refreshMicDevices();
         renderTracksList();

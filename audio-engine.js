@@ -111,6 +111,7 @@
                 minTrackSec: 10,
                 autoTrimSilence: true,
                 flushToDiskMode: false,
+                autoRamOffloadEnabled: false,
                 maxSegmentSec: 900
             };
 
@@ -862,7 +863,7 @@
 
         _processLiveSplitSamples(fromSample, toSample) {
             const maxSegmentSec = Number(this.settings.maxSegmentSec || 0);
-            const hasMaxSegmentCap = Boolean(this.settings.flushToDiskMode && maxSegmentSec >= 60);
+            const hasMaxSegmentCap = Boolean((this.settings.flushToDiskMode || this.settings.autoRamOffloadEnabled) && maxSegmentSec >= 60);
             if (!this._liveState || (!this.settings.liveAutoSplit && !hasMaxSegmentCap)) return;
 
             const ls = this._liveState;
@@ -987,6 +988,10 @@
                 durationSec: (prevMeta && Number.isFinite(prevMeta.durationSec)) ? prevMeta.durationSec : ((e - s) / Math.max(1, this.sampleRate)),
                 flushed: Boolean(prevMeta && prevMeta.flushed),
                 evictedFromRam: Boolean(prevMeta && prevMeta.evictedFromRam),
+                offloadedToOpfs: Boolean(prevMeta && prevMeta.offloadedToOpfs),
+                opfsKey: (prevMeta && prevMeta.opfsKey) || '',
+                opfsExt: (prevMeta && prevMeta.opfsExt) || '',
+                opfsByteSize: (prevMeta && Number(prevMeta.opfsByteSize)) || 0,
                 savedFilename: (prevMeta && prevMeta.savedFilename) || '',
                 savedMethod: (prevMeta && prevMeta.savedMethod) || '',
                 saved: Boolean(prevMeta && prevMeta.saved),
@@ -999,7 +1004,7 @@
          * flushed tracks from the live PCM RAM buffer so 12+ hour sessions keep RAM flat
          * and consume 0 bytes of browser origin storage.
          */
-        markTrackFlushedAndCompact(trackId, { filename = '', method = 'directory', byteSize = 0 } = {}) {
+        markTrackFlushedAndCompact(trackId, { filename = '', method = 'directory', byteSize = 0, saved = null, opfsKey = '', opfsExt = '' } = {}) {
             const track = this.tracks.find(t => t.id === trackId);
             if (!track) return { evictedSamples: 0, freedBytes: 0, flushedTracks: [] };
 
@@ -1008,12 +1013,17 @@
                 track.sessionStartSample = this.bufferOffsetSamples + track.startSample;
                 track.sessionEndSample = this.bufferOffsetSamples + track.endSample;
             }
+            const isOpfs = method === 'opfs';
             track.flushed = true;
-            track.saved = true;
+            track.offloadedToOpfs = isOpfs;
+            track.saved = saved !== null ? Boolean(saved) : !isOpfs;
             track.saving = false;
             if (filename) track.savedFilename = filename;
             if (method) track.savedMethod = method;
-            if (byteSize > 0) this.totalFlushedBytes += byteSize;
+            if (opfsKey) track.opfsKey = opfsKey;
+            if (opfsExt) track.opfsExt = opfsExt;
+            if (isOpfs && byteSize > 0) track.opfsByteSize = byteSize;
+            if (byteSize > 0 && !isOpfs) this.totalFlushedBytes += byteSize;
 
             // Compute the highest sample we can safely evict without touching active recording or unflushed tracks
             const isActiveRec = this.recordState === 'recording' || this.recordState === 'paused' || this.recordState === 'armed';
@@ -2004,6 +2014,18 @@
             let count = 0;
             for (let i = 0; i < this.tracks.length; i++) {
                 if (this.tracks[i].flushed) count++;
+            }
+            return count;
+        }
+
+        getOpfsOffloadedTracks() {
+            return this.tracks.filter(t => t.offloadedToOpfs && t.opfsKey);
+        }
+
+        getOpfsOffloadedCount() {
+            let count = 0;
+            for (let i = 0; i < this.tracks.length; i++) {
+                if (this.tracks[i].offloadedToOpfs && this.tracks[i].opfsKey) count++;
             }
             return count;
         }

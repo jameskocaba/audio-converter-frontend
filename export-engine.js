@@ -143,6 +143,25 @@
         return out;
     }
 
+    function stripId3v2Tags(mp3Uint8Array) {
+        const bytes = mp3Uint8Array instanceof Uint8Array ? mp3Uint8Array : new Uint8Array(mp3Uint8Array || 0);
+        if (bytes.length < 10) return bytes;
+        if (bytes[0] !== 0x49 || bytes[1] !== 0x44 || bytes[2] !== 0x33) return bytes;
+        const flags = bytes[5];
+        const tagSize = ((bytes[6] & 0x7f) << 21) | ((bytes[7] & 0x7f) << 14) | ((bytes[8] & 0x7f) << 7) | (bytes[9] & 0x7f);
+        const footerSize = (flags & 0x10) ? 10 : 0;
+        const totalTagBytes = 10 + tagSize + footerSize;
+        if (totalTagBytes >= bytes.length) return bytes;
+        return bytes.subarray(totalTagBytes);
+    }
+
+    async function restampMp3BlobId3Tags(blob, meta = {}) {
+        const buf = await blob.arrayBuffer();
+        const rawAudio = stripId3v2Tags(new Uint8Array(buf));
+        const tagged = prependId3v2Tags(rawAudio, meta);
+        return new Blob([tagged], { type: 'audio/mpeg' });
+    }
+
     function encodeWavBlob(leftInt16, rightInt16, sampleRate = 44100) {
         const left = leftInt16 instanceof Int16Array ? leftInt16 : new Int16Array(leftInt16 || 0);
         const right = rightInt16 instanceof Int16Array ? rightInt16 : left;
@@ -639,13 +658,222 @@
         return { method: 'download', filename: safeName };
     }
 
+    // --- OPFS (Origin Private File System) Automatic RAM-Offload Scratch Storage ---
+    const OPFS_DIR_NAME = 'mp3audio-ram-cache';
+    let opfsWriteWorker = null;
+    let opfsWriteWorkerUrl = null;
+    let nextOpfsReqId = 1;
+    const pendingOpfsReqs = new Map();
+
+    function supportsOpfs() {
+        return typeof navigator !== 'undefined' &&
+            Boolean(navigator.storage && typeof navigator.storage.getDirectory === 'function');
+    }
+
+    async function getOpfsCacheDir(create = true) {
+        if (!supportsOpfs()) throw new Error('OPFS is not supported in this browser.');
+        const root = await navigator.storage.getDirectory();
+        return await root.getDirectoryHandle(OPFS_DIR_NAME, { create: Boolean(create) });
+    }
+
+    function getOpfsWriteWorker() {
+        if (typeof Worker !== 'function' || typeof Blob !== 'function' || typeof URL === 'undefined') return null;
+        if (opfsWriteWorker) return opfsWriteWorker;
+        const src = `
+            self.onmessage = async function (ev) {
+                const { id, dirName, key, buffer } = ev.data || {};
+                let syncHandle = null;
+                try {
+                    const root = await navigator.storage.getDirectory();
+                    const dir = await root.getDirectoryHandle(dirName, { create: true });
+                    const fileHandle = await dir.getFileHandle(key, { create: true });
+                    if (typeof fileHandle.createSyncAccessHandle === 'function') {
+                        syncHandle = await fileHandle.createSyncAccessHandle();
+                        syncHandle.truncate(0);
+                        const u8 = new Uint8Array(buffer);
+                        syncHandle.write(u8, { at: 0 });
+                        syncHandle.flush();
+                        syncHandle.close();
+                        syncHandle = null;
+                        self.postMessage({ id, ok: true });
+                        return;
+                    }
+                    if (typeof fileHandle.createWritable === 'function') {
+                        const w = await fileHandle.createWritable();
+                        await w.write(new Uint8Array(buffer));
+                        await w.close();
+                        self.postMessage({ id, ok: true });
+                        return;
+                    }
+                    throw new Error('OPFS write API unavailable in worker');
+                } catch (err) {
+                    if (syncHandle) { try { syncHandle.close(); } catch (_) { } }
+                    self.postMessage({ id, ok: false, name: (err && err.name) || '', error: (err && err.message) || String(err) });
+                }
+            };
+        `;
+        try {
+            opfsWriteWorkerUrl = URL.createObjectURL(new Blob([src], { type: 'application/javascript' }));
+            opfsWriteWorker = new Worker(opfsWriteWorkerUrl);
+            opfsWriteWorker.onmessage = (ev) => {
+                const { id, ok, name, error } = ev.data || {};
+                const p = pendingOpfsReqs.get(id);
+                if (!p) return;
+                pendingOpfsReqs.delete(id);
+                if (ok) p.resolve(true);
+                else {
+                    const err = new Error(error || 'OPFS worker write failed');
+                    if (name) err.name = name;
+                    p.reject(err);
+                }
+            };
+            opfsWriteWorker.onerror = (ev) => {
+                const err = new Error((ev && ev.message) || 'OPFS worker error');
+                for (const [, p] of pendingOpfsReqs) p.reject(err);
+                pendingOpfsReqs.clear();
+                try { opfsWriteWorker.terminate(); } catch (_) { }
+                opfsWriteWorker = null;
+                if (opfsWriteWorkerUrl) { try { URL.revokeObjectURL(opfsWriteWorkerUrl); } catch (_) { } opfsWriteWorkerUrl = null; }
+            };
+            return opfsWriteWorker;
+        } catch (_) {
+            opfsWriteWorker = null;
+            return null;
+        }
+    }
+
+    async function opfsWriteViaWorker(safeKey, arrayBuffer) {
+        const worker = getOpfsWriteWorker();
+        if (!worker) throw new Error('OPFS worker unavailable');
+        const id = nextOpfsReqId++;
+        return new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+                if (!pendingOpfsReqs.has(id)) return;
+                pendingOpfsReqs.delete(id);
+                reject(new Error('OPFS write timeout'));
+            }, 15000);
+            pendingOpfsReqs.set(id, {
+                resolve: (v) => { clearTimeout(timer); resolve(v); },
+                reject: (e) => { clearTimeout(timer); reject(e); }
+            });
+            try {
+                worker.postMessage({ id, dirName: OPFS_DIR_NAME, key: safeKey, buffer: arrayBuffer }, [arrayBuffer]);
+            } catch (err) {
+                clearTimeout(timer);
+                pendingOpfsReqs.delete(id);
+                reject(err);
+            }
+        });
+    }
+
+    async function opfsWriteBlob(key, blob) {
+        const safeKey = sanitizeFilename(key);
+        const dir = await getOpfsCacheDir(true);
+        const fileHandle = await dir.getFileHandle(safeKey, { create: true });
+        if (typeof fileHandle.createWritable === 'function') {
+            const writable = await fileHandle.createWritable();
+            try {
+                await writable.write(blob);
+                await writable.close();
+                return safeKey;
+            } catch (err) {
+                try { await writable.abort(); } catch (_) { }
+                try { await dir.removeEntry(safeKey); } catch (_) { }
+                throw err;
+            }
+        }
+        // Safari / WebKit fallback via Web Worker createSyncAccessHandle
+        const buf = await blob.arrayBuffer();
+        try {
+            await opfsWriteViaWorker(safeKey, buf);
+            return safeKey;
+        } catch (err) {
+            try { await dir.removeEntry(safeKey); } catch (_) { }
+            throw err;
+        }
+    }
+
+    async function opfsReadFile(key) {
+        const safeKey = sanitizeFilename(key);
+        const dir = await getOpfsCacheDir(false);
+        const fileHandle = await dir.getFileHandle(safeKey, { create: false });
+        return await fileHandle.getFile();
+    }
+
+    async function opfsDeleteFile(key) {
+        if (!key || !supportsOpfs()) return;
+        try {
+            const safeKey = sanitizeFilename(key);
+            const dir = await getOpfsCacheDir(false);
+            await dir.removeEntry(safeKey);
+        } catch (_) { }
+    }
+
+    async function opfsClearScratch(prefix = '') {
+        if (!supportsOpfs()) return;
+        try {
+            const root = await navigator.storage.getDirectory();
+            if (!prefix) {
+                await root.removeEntry(OPFS_DIR_NAME, { recursive: true });
+                return;
+            }
+            const dir = await root.getDirectoryHandle(OPFS_DIR_NAME, { create: false });
+            const toDelete = [];
+            if (typeof dir.keys === 'function') {
+                for await (const name of dir.keys()) {
+                    if (String(name).startsWith(prefix)) toDelete.push(name);
+                }
+            } else if (typeof dir.entries === 'function') {
+                for await (const [name] of dir.entries()) {
+                    if (String(name).startsWith(prefix)) toDelete.push(name);
+                }
+            }
+            for (const name of toDelete) {
+                try { await dir.removeEntry(name); } catch (_) { }
+            }
+        } catch (_) { }
+    }
+
+    async function opfsClearStaleScratch(maxAgeMs = 12 * 60 * 60 * 1000) {
+        if (!supportsOpfs()) return;
+        try {
+            const root = await navigator.storage.getDirectory();
+            const dir = await root.getDirectoryHandle(OPFS_DIR_NAME, { create: false });
+            const cutoff = Date.now() - Math.max(60000, Number(maxAgeMs) || 0);
+            const toDelete = [];
+            if (typeof dir.entries === 'function') {
+                for await (const [name, handle] of dir.entries()) {
+                    try {
+                        if (handle && handle.kind === 'file') {
+                            const f = await handle.getFile();
+                            if (!f.lastModified || f.lastModified < cutoff) {
+                                toDelete.push(name);
+                            }
+                        }
+                    } catch (_) { }
+                }
+            }
+            for (const name of toDelete) {
+                try { await dir.removeEntry(name); } catch (_) { }
+            }
+        } catch (_) { }
+    }
+
     global.StudioExportEngine = {
         encodeWavBlob,
         prependId3v2Tags,
+        stripId3v2Tags,
+        restampMp3BlobId3Tags,
         encodeMp3Blob,
         buildZipBlob,
         supportsDirectoryPicker,
         supportsSaveFilePicker,
+        supportsOpfs,
+        opfsWriteBlob,
+        opfsReadFile,
+        opfsDeleteFile,
+        opfsClearScratch,
+        opfsClearStaleScratch,
         canShareFiles,
         shareBlobFile,
         pickSaveDirectory,
