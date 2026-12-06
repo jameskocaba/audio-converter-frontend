@@ -421,12 +421,14 @@ body:has(#recordBtn.is-recording) .studio-topbar::after {
     border-radius: var(--radius-md);
     padding: 9px 12px;
     line-height: 1.4;
+    text-align: center;
 }
 
 .guided-steps-flow {
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: center;
     gap: 4px 8px;
 }
 
