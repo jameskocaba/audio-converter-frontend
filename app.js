@@ -18,8 +18,8 @@
         const supportsDisplayCapture = !isMobileUa && Boolean(navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === 'function');
         const supportsFolderPicker = !isMobileUa && ExportEngine.supportsDirectoryPicker();
         const supportsOpfsOffload = typeof ExportEngine.supportsOpfs === 'function' && ExportEngine.supportsOpfs();
-        const OPFS_OFFLOAD_TRIGGER_BYTES = 250 * 1024 * 1024; // ~250 MB (~22 min @ 48 kHz stereo)
-        const OPFS_OFFLOAD_TARGET_BYTES = 160 * 1024 * 1024;  // Compact down below ~160 MB
+        const OPFS_OFFLOAD_TRIGGER_BYTES = 120 * 1024 * 1024; // ~120 MB (~10 min @ 48 kHz stereo)
+        const OPFS_OFFLOAD_TARGET_BYTES = 70 * 1024 * 1024;   // Compact down below ~70 MB
         const opfsSessionPrefix = `s${Date.now().toString(36)}_`;
 
         // --- DOM Elements ---
@@ -1317,8 +1317,12 @@
                 renderTracksList();
 
                 try {
-                    const slice = engine.getSlice(track.startSample, track.endSample);
-                    const result = await IdentifyEngine.identifyTrackSlice(slice.left, slice.right, slice.sampleRate, { manual });
+                    let slice = engine.getSlice(track.startSample, track.endSample);
+                    const idLeft = slice.left.slice();
+                    const idRight = slice.right.slice();
+                    const idRate = slice.sampleRate;
+                    slice = null;
+                    const result = await IdentifyEngine.identifyTrackSlice(idLeft, idRight, idRate, { manual });
                     const liveTrk = (engine.tracks || []).find(t => t.id === trackId);
                     if (!liveTrk) return false;
 
@@ -1527,7 +1531,7 @@
         }
 
         async function encodeTrackToBlob(startSample, endSample, meta, onProgress) {
-            const slice = engine.getSlice(startSample, endSample);
+            let slice = engine.getSlice(startSample, endSample);
             const { fmt, kbps } = getSelectedPreset();
             if (fmt === 'wav') {
                 if (typeof onProgress === 'function') onProgress(100);
@@ -1536,7 +1540,11 @@
                     blob: ExportEngine.encodeWavBlob(slice.left, slice.right, slice.sampleRate)
                 };
             }
-            const blob = await ExportEngine.encodeMp3Blob(slice.left, slice.right, slice.sampleRate, kbps, meta, onProgress);
+            const encLeft = slice.left.slice();
+            const encRight = slice.right.slice();
+            const encRate = slice.sampleRate;
+            slice = null;
+            const blob = await ExportEngine.encodeMp3Blob(encLeft, encRight, encRate, kbps, meta, onProgress);
             return { ext: 'mp3', blob };
         }
 

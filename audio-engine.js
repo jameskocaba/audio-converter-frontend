@@ -367,15 +367,47 @@
                     if (this._workletLoadedCtx !== ctx) {
                         const processorCode = `
                             class PcmCaptureProcessor extends AudioWorkletProcessor {
+                                constructor() {
+                                    super();
+                                    this._batchSize = 4096;
+                                    this._bufL = new Float32Array(this._batchSize);
+                                    this._bufR = new Float32Array(this._batchSize);
+                                    this._offset = 0;
+                                    this._capturing = false;
+                                    this.port.onmessage = (ev) => {
+                                        const msg = ev.data || {};
+                                        if (typeof msg.capturing === 'boolean') {
+                                            this._capturing = msg.capturing;
+                                            if (!this._capturing) {
+                                                this._offset = 0;
+                                            }
+                                        }
+                                    };
+                                }
                                 process(inputs) {
+                                    if (!this._capturing) return true;
                                     const input = inputs[0];
                                     if (!input || input.length === 0) return true;
                                     const ch0 = input[0];
                                     if (!ch0 || ch0.length === 0) return true;
                                     const ch1 = input.length > 1 && input[1] && input[1].length === ch0.length ? input[1] : ch0;
-                                    const leftCopy = new Float32Array(ch0);
-                                    const rightCopy = new Float32Array(ch1);
-                                    this.port.postMessage({ left: leftCopy, right: rightCopy }, [leftCopy.buffer, rightCopy.buffer]);
+                                    let readPos = 0;
+                                    while (readPos < ch0.length) {
+                                        const space = this._batchSize - this._offset;
+                                        const take = Math.min(space, ch0.length - readPos);
+                                        this._bufL.set(ch0.subarray(readPos, readPos + take), this._offset);
+                                        this._bufR.set(ch1.subarray(readPos, readPos + take), this._offset);
+                                        this._offset += take;
+                                        readPos += take;
+                                        if (this._offset >= this._batchSize) {
+                                            const outL = this._bufL;
+                                            const outR = this._bufR;
+                                            this._bufL = new Float32Array(this._batchSize);
+                                            this._bufR = new Float32Array(this._batchSize);
+                                            this._offset = 0;
+                                            this.port.postMessage({ left: outL, right: outR }, [outL.buffer, outR.buffer]);
+                                        }
+                                    }
                                     return true;
                                 }
                             }
@@ -406,6 +438,7 @@
                     this.silentSinkNode.connect(ctx.destination);
                     this.captureNode = workletNode;
                     this.captureMode = 'worklet';
+                    this._syncCaptureWorkletState();
                     return;
                 } catch (err) {
                     console.warn('[StudioAudioEngine] AudioWorklet fallback to ScriptProcessor:', err);
@@ -481,6 +514,15 @@
             this.settings = Object.assign({}, this.settings, partial);
         }
 
+        _syncCaptureWorkletState() {
+            if (this.captureMode === 'worklet' && this.captureNode && this.captureNode.port) {
+                const capturing = this.recordState === 'recording' || this.recordState === 'armed';
+                try {
+                    this.captureNode.port.postMessage({ capturing });
+                } catch (_) { }
+            }
+        }
+
         isSourceConnected() {
             return Boolean(this.mediaStream && this.mediaStream.getAudioTracks().some(t => t.readyState === 'live'));
         }
@@ -544,6 +586,7 @@
             };
 
             this.recordState = this.settings.soundActivated ? 'armed' : 'recording';
+            this._syncCaptureWorkletState();
             this._emit('onRecordStateChanged', { state: this.recordState });
             this._emit('onBufferChanged', { length: this.length, sampleRate: this.sampleRate });
         }
@@ -551,6 +594,7 @@
         pauseRecording() {
             if (this.recordState === 'recording') {
                 this.recordState = 'paused';
+                this._syncCaptureWorkletState();
                 this._emit('onRecordStateChanged', { state: this.recordState });
             }
         }
@@ -558,6 +602,7 @@
         resumeRecording() {
             if (this.recordState === 'paused') {
                 this.recordState = 'recording';
+                this._syncCaptureWorkletState();
                 this._emit('onRecordStateChanged', { state: this.recordState });
             }
         }
@@ -585,6 +630,7 @@
             const liveState = this._liveState;
             const wasArmedOnly = this.recordState === 'armed' && (!liveState || this.length <= liveState.takeStartSample);
             this.recordState = 'idle';
+            this._syncCaptureWorkletState();
 
             // Trim capacity tightly to recorded length
             this.left = this._recLeftCap.slice(0, this.length);
@@ -704,7 +750,8 @@
         }
 
         _ensureRecordingCapacityFromExisting() {
-            const needed = Math.max(this.length + INITIAL_CAPACITY_SAMPLES, this.length * 2);
+            const growthStep = Math.max(INITIAL_CAPACITY_SAMPLES, (this.sampleRate || 44100) * 180);
+            const needed = this.length + growthStep;
             const newL = new Int16Array(needed);
             const newR = new Int16Array(needed);
             newL.set(this.left.subarray(0, this.length));
@@ -718,7 +765,8 @@
         _growRecordingCapacity(extraSamples) {
             const needed = this.length + extraSamples;
             if (needed <= this._recLeftCap.length) return;
-            const newCap = Math.max(needed, this._recLeftCap.length * 2, this.sampleRate * 120);
+            const growthStep = Math.max(INITIAL_CAPACITY_SAMPLES, (this.sampleRate || 44100) * 180);
+            const newCap = Math.max(needed, this._recLeftCap.length + growthStep);
             const newL = new Int16Array(newCap);
             const newR = new Int16Array(newCap);
             newL.set(this._recLeftCap.subarray(0, this.length));
