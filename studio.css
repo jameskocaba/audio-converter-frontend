@@ -1018,6 +1018,10 @@ body:has(#recordBtn.is-recording) .studio-topbar::after {
     display: flex;
     flex-direction: column;
     gap: 8px;
+    max-height: 560px;
+    overflow-y: auto;
+    padding-right: 4px;
+    overscroll-behavior: contain;
 }
 
 .track-row-empty {
@@ -1145,6 +1149,9 @@ body:has(#recordBtn.is-recording) .studio-topbar::after {
 }
 
 .tracks-window-bar {
+    position: sticky;
+    top: 0;
+    z-index: 4;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1152,7 +1159,8 @@ body:has(#recordBtn.is-recording) .studio-topbar::after {
     gap: 8px;
     padding: 8px 12px;
     border-radius: var(--radius-md);
-    background: rgba(13, 148, 136, 0.08);
+    background: rgba(240, 253, 250, 0.94);
+    backdrop-filter: blur(8px);
     border: 1px solid rgba(13, 148, 136, 0.28);
     font-size: 0.82rem;
     color: #0f766e;

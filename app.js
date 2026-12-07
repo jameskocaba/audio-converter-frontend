@@ -152,7 +152,7 @@
 
         // --- App State ---
         const LIVE_SCROLL_SECONDS = 12;
-        const TRACKS_WINDOW_STEP = 50;
+        const TRACKS_WINDOW_STEP = 35;
         const PREFS_STORAGE_KEY = 'mp3audio_studio_prefs_v1';
         const DEFAULT_PAGE_TITLE = document.title;
         const faviconEl = document.querySelector('link[rel="icon"]');
@@ -1929,30 +1929,26 @@
             tracksList.innerHTML = '';
             const showMobileShare = isMobileUa && ExportEngine.canShareFiles();
 
-            // Window older flushed tracks to keep multi-day (1,000+ song) lists fast in the DOM
-            const flushedIndices = [];
-            for (let i = 0; i < tracks.length; i++) {
-                if (tracks[i].flushed) flushedIndices.push(i);
-            }
-            const hiddenFlushedCount = Math.max(0, flushedIndices.length - visibleFlushedLimit);
-            const hiddenSet = hiddenFlushedCount > 0 ? new Set(flushedIndices.slice(0, hiddenFlushedCount)) : null;
+            // Window older tracks once > 35 so the page stays compact and fast in the DOM
+            const hiddenTrackCount = Math.max(0, tracks.length - visibleFlushedLimit);
+            const firstVisibleIdx = hiddenTrackCount;
 
-            if (flushedIndices.length > TRACKS_WINDOW_STEP) {
+            if (tracks.length > TRACKS_WINDOW_STEP) {
                 const windowBar = document.createElement('div');
                 windowBar.className = 'tracks-window-bar';
 
-                const shownFlushed = flushedIndices.length - hiddenFlushedCount;
+                const shownCount = tracks.length - hiddenTrackCount;
                 const infoEl = document.createElement('span');
                 infoEl.className = 'tracks-window-info';
-                infoEl.textContent = hiddenFlushedCount > 0
-                    ? `🗂️ Showing latest ${shownFlushed} of ${flushedIndices.length} flushed tracks (${hiddenFlushedCount} older saved on disk)`
-                    : `🗂️ Showing all ${flushedIndices.length} flushed tracks`;
+                infoEl.textContent = hiddenTrackCount > 0
+                    ? `🗂️ Showing latest ${shownCount} of ${tracks.length} tracks (${hiddenTrackCount} earlier hidden)`
+                    : `🗂️ Showing all ${tracks.length} tracks`;
 
                 const actionsEl = document.createElement('div');
                 actionsEl.className = 'tracks-window-actions';
 
-                if (hiddenFlushedCount > 0) {
-                    const stepCount = Math.min(TRACKS_WINDOW_STEP, hiddenFlushedCount);
+                if (hiddenTrackCount > 0) {
+                    const stepCount = Math.min(TRACKS_WINDOW_STEP, hiddenTrackCount);
                     const loadMoreBtn = document.createElement('button');
                     loadMoreBtn.type = 'button';
                     loadMoreBtn.className = 'tracks-window-btn';
@@ -1966,9 +1962,9 @@
                     const showAllBtn = document.createElement('button');
                     showAllBtn.type = 'button';
                     showAllBtn.className = 'tracks-window-btn';
-                    showAllBtn.textContent = `Show All (${flushedIndices.length})`;
+                    showAllBtn.textContent = `Show All (${tracks.length})`;
                     showAllBtn.addEventListener('click', () => {
-                        visibleFlushedLimit = flushedIndices.length;
+                        visibleFlushedLimit = tracks.length;
                         renderTracksList();
                     });
                     actionsEl.appendChild(showAllBtn);
@@ -1994,7 +1990,7 @@
             const padWidth = tracks.length >= 1000 ? 4 : (tracks.length >= 100 ? 3 : 2);
 
             tracks.forEach((trk, idx) => {
-                if (hiddenSet && hiddenSet.has(idx)) return;
+                if (idx < firstVisibleIdx) return;
                 const isFlushed = Boolean(trk.flushed);
                 const isOpfsCached = Boolean(trk.offloadedToOpfs && trk.opfsKey);
                 const isDiskFlushed = isFlushed && !isOpfsCached;
